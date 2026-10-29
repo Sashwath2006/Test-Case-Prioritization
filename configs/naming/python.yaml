@@ -1,0 +1,5 @@
+language: python
+test_patterns:
+  - '^test_(?P<src>.+)$'
+  - '^(?P<src>.+)_test$'
+source_extensions: [".py"]

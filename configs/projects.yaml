@@ -1,0 +1,15 @@
+# Provisional picks (Phase 1 plan). Confirm after `make survey`.
+dataset: rtptorrent
+raw_dir: data/raw/rtptorrent
+projects:
+  dev: HikariCP        # small: write and debug code here
+  main:
+    - okhttp
+    - DSpace
+  backups:
+    - sling
+    - jcabi-github
+split:            # temporal, by job order (seq)
+  train: 0.6
+  validation: 0.1
+  test: 0.3

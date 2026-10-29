@@ -1,0 +1,8 @@
+# Test-to-source name rules (used by features/change.py)
+language: java
+test_patterns:          # regex on the simple class name -> captured source class
+  - '^(?P<src>.+)Test$'
+  - '^(?P<src>.+)Tests$'
+  - '^Test(?P<src>.+)$'
+  - '^(?P<src>.+)IT$'
+source_extensions: [".java"]

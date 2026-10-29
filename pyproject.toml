@@ -1,0 +1,33 @@
+[project]
+name = "tcp"
+version = "0.1.0"
+description = "Cost-aware, change-aware ML test case prioritization for CI"
+requires-python = ">=3.11"
+dependencies = [
+  "pandas==2.2.3",
+  "pyarrow==17.0.0",
+  "numpy==1.26.4",
+  "xgboost==2.1.1",
+  "scikit-learn==1.5.2",
+  "scipy==1.14.1",
+  "shap==0.46.0",
+  "matplotlib==3.9.2",
+  "pyyaml==6.0.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.3"]
+
+[project.scripts]
+tcp = "tcp.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
