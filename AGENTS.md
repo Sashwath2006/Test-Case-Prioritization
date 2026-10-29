@@ -35,6 +35,16 @@ A task is done only when its test passes and is committed. A phase is done only 
 
 If the real files contradict any of this, stop and tell Sashwath; then update this section and `docs/PLAN.md`.
 
+## Dataset version (checked 29 Oct 2026)
+
+| Version | Zenodo record | File | MD5 | Status |
+| --- | --- | --- | --- | --- |
+| 0.9 | 3610999 | `rtp-torrent-v09.zip`, 4.21 GB | `977d338cf061f0a79801f0c9bf942555` | Older; downloaded first |
+| **1.0** | **3712290** | `rtp-torrent-v1.zip`, 4.1 GB | `bdcc1b88b1074fd14504d4776aada87f` | **The version the MSR 2020 paper cites** (published 25 May 2020; the record links the paper's DOI 10.1145/3379597.3387458) |
+| 1.1 | 4046180 | | | Newest; file endpoint returned 0 bytes |
+
+Use **v1.0** if its download works: it is the version to cite (DOI 10.5281/zenodo.3712290), and the paper's APFD figures are the reference for the sanity check. Fall back to v0.9 only if v1.0 cannot be downloaded, and then report the version used and compare APFD within a few points rather than exactly. Whichever is used, record it in `configs/projects.yaml` as `dataset_version`.
+
 ## Tools
 
 Python 3.11, pandas + pyarrow, XGBoost, scikit-learn, SciPy, SHAP, matplotlib, pytest. Commands live in the `Makefile`. Data lives in `data/` (git-ignored). Large Git operations run on the repos in `data/raw/rtptorrent/repo/`.

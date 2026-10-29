@@ -1,5 +1,13 @@
 # Provisional picks (Phase 1 plan). Confirm after `make survey`.
 dataset: rtptorrent
+# v1.0 is the release the MSR 2020 paper cites, so the paper's APFD figures are
+# a valid sanity check against it (AGENTS.md "Dataset version"). v1.1's Zenodo
+# file endpoint returns 0 bytes; v0.9 (record 3610999) is the fallback only.
+dataset_version: "1.0"
+dataset_doi: 10.5281/zenodo.3712290
+dataset_zenodo_record: 3712290
+dataset_archive: rtp-torrent-v1.zip
+dataset_md5: bdcc1b88b1074fd14504d4776aada87f
 raw_dir: data/raw/rtptorrent
 projects:
   dev: HikariCP        # small: write and debug code here
