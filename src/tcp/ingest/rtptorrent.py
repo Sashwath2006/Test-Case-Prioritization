@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .schema import MIN_DURATION_S
+from .schema import JOBS, MIN_DURATION_S, TEST_RUNS
 
 # canonical name -> accepted spellings (compared case-insensitively)
 ALIASES: dict[str, list[str]] = {
@@ -73,6 +73,94 @@ def to_test_runs(df: pd.DataFrame) -> pd.DataFrame:
     return runs
 
 
-def build_tables(raw: Path, project: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """TODO (Sat 24 Oct): read both CSVs, add seq, join diffs from git_diffs, return (jobs, test_runs)."""
-    raise NotImplementedError
+def read_commits_csv(path: Path) -> pd.DataFrame:
+    df = pd.read_csv(path)
+    df = resolve_columns(df, ["job_id", "commit"])
+    df = df[["job_id", "commit"]].copy()
+    df["job_id"] = df["job_id"].astype("int64")
+    df["commit"] = df["commit"].astype(str).str.strip()
+    df = df[df["commit"].str.len() > 0]
+    # one commit per job; keep the first if the file repeats a job
+    return df.drop_duplicates("job_id", keep="first")
+
+
+def collapse_duplicate_runs(runs: pd.DataFrame) -> pd.DataFrame:
+    """RTPTorrent occasionally logs a test class twice in one job (re-run or
+    several XML files). The schema demands one row per (job, test), so fold
+    them: the class costs the sum of its runs and fails if any run failed."""
+    if not runs.duplicated(["job_id", "test_id"]).any():
+        return runs
+    return (
+        runs.groupby(["job_id", "test_id"], as_index=False)
+        .agg(
+            orig_index=("orig_index", "min"),
+            methods_run=("methods_run", "sum"),
+            failed=("failed", "any"),
+            skipped=("skipped", "all"),
+            duration_s=("duration_s", "sum"),
+        )
+        .sort_values(["job_id", "orig_index"])
+        .reset_index(drop=True)
+    )
+
+
+EMPTY_DIFFS = pd.DataFrame(
+    {
+        "commit_sha": pd.Series(dtype="object"),
+        "parent_sha": pd.Series(dtype="object"),
+        "changed_files": pd.Series(dtype="object"),
+        "lines_added": pd.Series(dtype="int64"),
+        "lines_deleted": pd.Series(dtype="int64"),
+    }
+)
+
+
+def build_tables(
+    raw: Path, project: str, diffs: pd.DataFrame | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Read both CSVs for `project` and return (jobs, test_runs) in common schema.
+
+    `seq` is the rank of `job_id` (AGENTS.md: the CSVs carry no timestamps;
+    Travis job ids increase with time). `diffs` is the per-commit Git data from
+    `git_diffs.numstat`, joined on `commit_sha`; when it is absent or a commit
+    is missing from it the change columns are neutral (no files, 0 lines), so
+    ingest stays usable before the repos are cloned.
+
+    Jobs whose id has no commit in built_commits.csv are dropped: every
+    downstream signal needs a commit to diff against.
+    """
+    pdir = raw / project
+    runs = to_test_runs(read_test_csv(pdir / f"{project}.csv"))
+    runs = collapse_duplicate_runs(runs)
+    commits = read_commits_csv(pdir / "built_commits.csv")
+
+    runs = runs[runs["job_id"].isin(set(commits["job_id"]))].reset_index(drop=True)
+
+    per_job = runs.groupby("job_id").agg(
+        n_tests=("test_id", "size"), has_failure=("failed", "any")
+    )
+    jobs = per_job.reset_index().merge(
+        commits.rename(columns={"commit": "commit_sha"}), on="job_id", how="left"
+    )
+    jobs = jobs.sort_values("job_id").reset_index(drop=True)
+    jobs.insert(0, "project", project)
+    jobs["seq"] = np.arange(len(jobs), dtype="int64")
+
+    d = EMPTY_DIFFS if diffs is None else diffs
+    jobs = jobs.merge(
+        d[["commit_sha", "parent_sha", "changed_files", "lines_added", "lines_deleted"]],
+        on="commit_sha",
+        how="left",
+    )
+    jobs["changed_files"] = jobs["changed_files"].map(
+        lambda v: list(v) if isinstance(v, (list, tuple, np.ndarray)) else []
+    )
+    jobs["lines_added"] = jobs["lines_added"].fillna(0).astype("int64")
+    jobs["lines_deleted"] = jobs["lines_deleted"].fillna(0).astype("int64")
+    jobs["parent_sha"] = jobs["parent_sha"].where(jobs["parent_sha"].notna(), None)
+    jobs["job_id"] = jobs["job_id"].astype("int64")
+    jobs["n_tests"] = jobs["n_tests"].astype("int64")
+    jobs["has_failure"] = jobs["has_failure"].astype(bool)
+
+    cols = list(JOBS)
+    return jobs[cols], runs[list(TEST_RUNS)].reset_index(drop=True)
