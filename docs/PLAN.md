@@ -13,7 +13,7 @@ Tick tasks (`[x]`) as they are committed.
 - [x] Repo scaffold, `schema.py`, `tests/test_schema.py`, `scripts/survey.py`
 - [ ] Download RTPTorrent to `data/raw/rtptorrent/`; `make survey` → `results/phase1_survey.csv`
 - [ ] Pick 3 projects (default: HikariCP for dev, okhttp, DSpace) → `configs/projects.yaml`
-- [ ] `ingest/rtptorrent.py::build_tables`: both CSVs → `test_runs` + `jobs` (with `seq`)
+- [x] `ingest/rtptorrent.py::build_tables`: both CSVs → `test_runs` + `jobs` (with `seq`)
 - [ ] `ingest/git_diffs.py::numstat`: commit exists, first parent, `git diff --numstat -M`, cache to `data/interim/<project>_diffs.parquet`
 - [ ] Write `data/processed/<project>/{jobs,test_runs}.parquet` for the 3 projects; `validate_pair` passes
 - [ ] Check `seq` vs commit dates on 50 sampled jobs
