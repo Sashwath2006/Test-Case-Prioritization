@@ -1,5 +1,6 @@
 """Synthetic projects in the common schema, for harness and ranker tests."""
 
+import numpy as np
 import pandas as pd
 
 PASS, FAIL = False, True
@@ -55,3 +56,19 @@ def job(*verdicts, durations=None):
     """A job over tests T0, T1, ... with the given verdicts (1 s each unless given)."""
     durations = durations or [1.0] * len(verdicts)
     return [(f"T{k}", f, d) for k, (f, d) in enumerate(zip(verdicts, durations, strict=True))]
+
+
+TESTS = [f"T{k}" for k in range(8)]
+
+
+def random_project(seed=0, n_builds=12):
+    """Builds of 1-3 sibling jobs over 8 tests; each job runs a random subset of 6+ tests."""
+    rng = np.random.default_rng(seed)
+    builds = []
+    for _ in range(n_builds):
+        build = []
+        for _ in range(rng.integers(1, 4)):
+            tests = sorted(rng.choice(TESTS, size=rng.integers(6, 9), replace=False))
+            build.append([(t, bool(rng.random() < 0.3), float(rng.integers(1, 9))) for t in tests])
+        builds.append(build)
+    return make_project(builds)

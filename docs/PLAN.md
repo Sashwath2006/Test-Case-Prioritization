@@ -47,7 +47,7 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 - [x] Baselines in `core/eval/baselines.py`: original order (`orig_index`), random (mean of 10 seeds), shortest-first, recently-failed (α = 0.8); the dataset's published orders (matrix-naive, matrix-conditional-prob) through `FixedOrder`; the optimal ceiling from `replay_optimal` (8 Dec)
 - [x] Harness check (8 Dec, `results/e1_baselines.md`): CI order and optimal order match the published `untreated` and `optimal-failure` orders on every failing job; our recently-failed ranker lands within 2 points of the published orders. The paper's Table 3 figures do not reproduce on v1.0 (okhttp 91.7% vs 79.5%), so they are no longer a target (AGENTS.md).
 - [x] Split rule (Sashwath, 8 Dec): the 60/10/30 cuts are counted in eligible failing jobs, not builds, because failures cluster early. Test windows: 215 / 149 / 76 jobs (okhttp / cloudify / titan), validation 72 / 49 / 24; counting builds gave only 69 / 31 / 36 and 80 / 18 / 14. Whole builds and time order as before.
-- [ ] `core/signals/history.py` + `tests/test_no_leakage.py`
+- [x] `core/signals/history.py` + `tests/test_no_leakage.py` (8 Dec): 15 per-test history features from earlier builds only (counts, rate, recency, streak, last 5/10 runs, flips, fast and slow smoothed failure). The leakage test flips or removes every later build and checks the features do not move; the fast smoothed feature equals the recently-failed baseline's score
 - [ ] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight`
 - [ ] E1 → `results/e1_baselines.csv`: baseline rows done (8 Dec, `experiments/e1_baselines.py`); the P-only model row comes with `failure_model.py`
 

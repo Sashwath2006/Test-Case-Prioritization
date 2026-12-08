@@ -67,7 +67,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
 
 ## Status on 8 Dec 2026
 
-Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 started the same day: the harness, the baselines and the baseline part of E1 are done (`results/e1_baselines.md`); history features, the failure model and Gate 2 are next. The schedule was rebuilt on 8 Dec (PLAN.md).
+Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 started the same day: the harness, the baselines, the baseline part of E1 (`results/e1_baselines.md`) and the history features for P with the leakage test are done; the failure model and Gate 2 are next. The schedule was rebuilt on 8 Dec (PLAN.md).
 
 Done:
 
@@ -81,6 +81,7 @@ Done:
 - 8 Dec: `core/eval/metrics.py` (APFD, APFDc, TTFF, budget recall) with two hand-worked examples in `tests/test_metrics.py`; built ahead of Phase 2 because it needs no data.
 - 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
 - 8 Dec: `core/eval/harness.py` (temporal replay over builds, splits, `summarize`), `core/eval/baselines.py` (original, random, shortest-first, recently-failed, fixed published orders), `metrics.optimal_order`, `ingest/rtptorrent.read_published_orders`, and `experiments/e1_baselines.py` with `configs/experiments/e1.yaml`. On the test window, recently-failed is by far the strongest baseline (APFD 92.8% okhttp, 92.5% cloudify, 78.3% titan; optimal 97–99%).
+- 8 Dec: `core/signals/history.py` (`TestHistory`, `history_features`: 15 features, one implementation for training tables and live ranking) with `tests/test_history.py` and `tests/test_no_leakage.py`. About 2–3 s for all of okhttp's 236k runs. On their own, the smoothed-failure and time-since-failure features separate failing runs well (ROC AUC 0.93–0.96 on okhttp and cloudify, 0.86 on titan, all runs pooled).
 
 Not done:
 
@@ -89,7 +90,7 @@ Not done:
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 71 tests, all passing on 8 Dec in copies with Python 3.13 / pandas 3.0.5 and with Python 3.11 and the pinned pandas 2.2.3, numpy 1.26.4 and pyarrow 17.0.0; E1 gives byte-identical results under both. The first 35 also passed on the Mac itself. `make lint` is clean.
+Tests: 83 tests, all passing on 8 Dec in copies with Python 3.13 / pandas 3.0.5 and with Python 3.11 and the pinned pandas 2.2.3, numpy 1.26.4 and pyarrow 17.0.0; E1 gives byte-identical results under both. The first 35 also passed on the Mac itself. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
