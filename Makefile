@@ -13,15 +13,15 @@ test:  ## run the unit tests
 	$(PY) -m pytest -q
 
 lint:  ## check style and common bugs
-	$(PY) -m ruff check src tests scripts
-	$(PY) -m ruff format --check src tests scripts
+	$(PY) -m ruff check src tests scripts experiments
+	$(PY) -m ruff format --check src tests scripts experiments
 
 format:  ## fix import order and formatting
-	$(PY) -m ruff check --fix src tests scripts
-	$(PY) -m ruff format src tests scripts
+	$(PY) -m ruff check --fix src tests scripts experiments
+	$(PY) -m ruff format src tests scripts experiments
 
 clean:  ## remove caches and build leftovers (never touches data/ or results/)
-	find src tests scripts -name __pycache__ -type d -prune -exec rm -rf {} +
+	find src tests scripts experiments -name __pycache__ -type d -prune -exec rm -rf {} +
 	rm -rf .pytest_cache .ruff_cache src/*.egg-info build dist
 
 survey:  ## rank RTPTorrent projects against the Gate 1 criteria
@@ -30,7 +30,7 @@ survey:  ## rank RTPTorrent projects against the Gate 1 criteria
 data:  ## build data/processed/<project>/ (Phase 1, not implemented yet)
 	@echo "Not implemented yet: Phase 1 writes data/processed/<project>/{jobs,test_runs}.parquet (docs/PLAN.md)"
 
-experiments:  ## run E1-E7 into results/ (Phase 2 onwards, not implemented yet)
-	@echo "Not implemented yet: experiments start in Phase 2 (docs/PLAN.md)"
+experiments:  ## run the experiments into results/ (E1 so far)
+	$(PY) experiments/e1_baselines.py
 
 reproduce: data experiments  ## data + experiments end to end
