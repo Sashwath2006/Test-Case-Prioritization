@@ -74,6 +74,7 @@ Done:
 - `ingest/rtptorrent.py::build_tables`: joins the two RTPTorrent CSVs into `jobs` and `test_runs`, with `seq` and the verdict and duration rules.
 - `ingest/git_diffs.py::numstat`: per-commit `git diff --numstat -M` against the first parent, handling renames, binary files and root commits, cached to Parquet.
 - Dataset version fixed to v1.0 and recorded in `configs/projects.yaml`.
+- 8 Dec: `core/eval/metrics.py` (APFD, APFDc, TTFF, budget recall) with two hand-worked examples in `tests/test_metrics.py`; built ahead of Phase 2 because it needs no data.
 - 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
 
 Not done:
@@ -85,7 +86,7 @@ Not done:
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 20 tests, all passing on 8 Dec with the pinned versions (Python 3.11, pandas 2.2.3) and with Python 3.13 and pandas 3.0.5. `make lint` is clean.
+Tests: 31 tests. On 8 Dec all 31 passed in a copy with Python 3.13 and pandas 3.0.5, and the 20 written before the metrics also passed on the Mac with the pinned versions (Python 3.11, pandas 2.2.3). `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 

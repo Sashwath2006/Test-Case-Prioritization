@@ -42,7 +42,7 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 
 ### Phase 2: Harness, baselines, failure model (Fri 11 – Tue 15 Dec)
 
-- [ ] `core/eval/metrics.py`: APFD, APFDc, TTFF, recall at 10/25/50% of suite time; unit tests on 2 hand-worked examples
+- [x] `core/eval/metrics.py`: APFD, APFDc, TTFF, recall at 10/25/50% of suite time; unit tests on 2 hand-worked examples (8 Dec)
 - [ ] `core/eval/harness.py`: 60/10/30 split by `seq`; run any ranker over the test jobs (only jobs with `has_failure`, and at least 6 test cases, as in the TCPFramework study)
 - [ ] Baselines: original order (`orig_index`), random (mean of 10 seeds), shortest-first, recently-failed (α = 0.8)
 - [ ] Recently-failed APFD within a few points of the paper (okhttp 79.5%, cloudify 91.2%, HikariCP 69.0%)
