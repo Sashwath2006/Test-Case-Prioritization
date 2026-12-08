@@ -76,6 +76,19 @@ def budget_recall(failed: Sequence[bool], durations: Sequence[float], fraction: 
     return float((finished_at <= limit).mean())
 
 
+def optimal_order(failed: Sequence[bool], durations: Sequence[float]) -> np.ndarray:
+    """The ceiling: failing tests first, shortest first, then the rest in their given order. No order
+    scores higher on APFD, APFDc, TTFF or budget recall. Needs the verdicts, so it is a reference point
+    for results tables, never a ranker."""
+    f = np.asarray(failed, dtype=bool)
+    t = np.asarray(durations, dtype=float)
+    if t.shape != f.shape:
+        raise ValueError(f"expected {f.size} durations, got shape {t.shape}")
+    position = np.arange(f.size)
+    # lexsort sorts by the last key first: failing before passing, then duration (failing only), then position
+    return np.lexsort((position, np.where(f, t, 0.0), ~f))
+
+
 def order_metrics(
     failed: Sequence[bool], durations: Sequence[float], budgets: Sequence[float] = DEFAULT_BUDGETS
 ) -> dict[str, float]:

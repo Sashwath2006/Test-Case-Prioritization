@@ -172,6 +172,30 @@ def read_baseline_builds(folder: Path) -> pd.DataFrame:
     return df[["job_id", "build_id"]].drop_duplicates().astype("int64").reset_index(drop=True)
 
 
+PUBLISHED_STRATEGIES: tuple[str, ...] = (
+    "untreated",
+    "recently-failed",
+    "random",
+    "optimal-failure",
+    "optimal-failure-duration",
+    "matrix-naive",
+    "matrix-conditional-prob",
+)
+
+
+def read_published_orders(folder: Path, strategy: str) -> dict[int, list[str]]:
+    """The order RTPTorrent publishes for one strategy: {job_id: [test, ...] in execution order}.
+    The files cover the failing jobs that have commits; `index` is the position in the order."""
+    if strategy not in PUBLISHED_STRATEGIES:
+        raise ValueError(f"unknown strategy {strategy!r}; expected one of {PUBLISHED_STRATEGIES}")
+    files = sorted((folder / "baseline").glob(f"*@{strategy}.csv"))
+    if len(files) != 1:
+        raise FileNotFoundError(f"expected one baseline/*@{strategy}.csv in {folder}, found {len(files)}")
+    df = resolve_columns(pd.read_csv(files[0]), ["job_id", "test", "index"])
+    df = df.sort_values(["job_id", "index"], kind="stable")
+    return {int(j): g["test"].tolist() for j, g in df.groupby("job_id", sort=False)}
+
+
 # --- builds --------------------------------------------------------------------------------------
 
 

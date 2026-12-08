@@ -23,6 +23,7 @@ from tcp.core.eval.metrics import (
     apfdc,
     budget_recall,
     failure_positions,
+    optimal_order,
     order_metrics,
     ttff,
 )
@@ -103,3 +104,21 @@ def test_budget_fraction_must_be_a_share():
         budget_recall(A_FAILED, A_DURATIONS, 0)
     with pytest.raises(ValueError, match="fraction"):
         budget_recall(A_FAILED, A_DURATIONS, 1.5)
+
+
+def test_optimal_order_beats_every_other_order():
+    """Brute force over all 120 orders of example A: none scores higher than optimal_order."""
+    from itertools import permutations
+
+    failed, durations = np.array(A_FAILED), np.array(A_DURATIONS, dtype=float)
+    best = optimal_order(failed, durations)
+    assert best.tolist() == [1, 3, 0, 2, 4]  # failing tests first, shortest first, then the rest
+    top = order_metrics(failed[best], durations[best])
+    for perm in permutations(range(5)):
+        p = list(perm)
+        m = order_metrics(failed[p], durations[p])
+        assert m["apfd"] <= top["apfd"] + 1e-12
+        assert m["apfdc"] <= top["apfdc"] + 1e-12
+        assert m["ttff_s"] >= top["ttff_s"] - 1e-12
+        for key in ("recall_at_10", "recall_at_25", "recall_at_50"):
+            assert m[key] <= top[key] + 1e-12

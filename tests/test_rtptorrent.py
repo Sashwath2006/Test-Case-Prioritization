@@ -11,6 +11,7 @@ from tcp.ingest.rtptorrent import (
     project_folder,
     read_baseline_builds,
     read_built_commits,
+    read_published_orders,
     resolve_columns,
     to_test_runs,
 )
@@ -198,3 +199,20 @@ def test_inferred_builds_against_travis_build_ids(raw):
 
     one_real = pd.DataFrame({"job_id": [100, 300], "build_id": [99, 99]})  # we split one Travis build
     assert compare_builds(inferred, one_real) == {"agreement": 0.0, "split_builds": 1, "merged_builds": 0}
+
+
+def test_published_orders_are_read_in_position_order(raw):
+    folder = raw / FOLDER
+    pd.DataFrame(
+        {
+            "travisJobId": [300, 300, 300, 100, 100],
+            "testName": ["pkg.A", "pkg.B", "pkg.C", "pkg.B", "pkg.A"],
+            "index": [2, 0, 1, 0, 1],
+        }
+    ).to_csv(folder / "baseline" / "Demo@recently-failed.csv", index=False)
+    orders = read_published_orders(folder, "recently-failed")
+    assert orders == {100: ["pkg.B", "pkg.A"], 300: ["pkg.B", "pkg.C", "pkg.A"]}
+    with pytest.raises(FileNotFoundError):
+        read_published_orders(folder, "matrix-naive")
+    with pytest.raises(ValueError):
+        read_published_orders(folder, "made-up")
