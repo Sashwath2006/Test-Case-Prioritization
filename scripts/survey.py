@@ -1,8 +1,9 @@
-"""Phase 1 survey: one row per RTPTorrent project, to pick the 3 projects.
+"""Phase 1 survey: one row per RTPTorrent project, to pick the projects (see configs/projects.yaml).
 
 Usage:
   python scripts/survey.py --raw data/raw/rtptorrent --out results/phase1_survey.csv
 """
+
 from __future__ import annotations
 
 import argparse

@@ -1,4 +1,4 @@
-# Provisional picks (Phase 1 plan). Confirm after `make survey`.
+# Provisional picks. Confirm after `make survey`.
 dataset: rtptorrent
 # v1.0 is the release the MSR 2020 paper cites, so the paper's APFD figures are
 # a valid sanity check against it (AGENTS.md "Dataset version"). v1.1's Zenodo
@@ -9,14 +9,15 @@ dataset_zenodo_record: 3712290
 dataset_archive: rtp-torrent-v1.zip
 dataset_md5: bdcc1b88b1074fd14504d4776aada87f
 raw_dir: data/raw/rtptorrent
-projects:
-  dev: HikariCP        # small: write and debug code here
+projects:            # updated 8 Dec 2026 (docs/CONTEXT.md, "Dataset")
+  dev: HikariCP        # small: write and debug code here; likely below Gate 1 bars
   main:
-    - okhttp
-    - DSpace
+    - okhttp           # ~350 failing cycles, ~43 test classes per cycle
+    - cloudify         # ~130 failing cycles, most CI time: the cost story
   backups:
-    - sling
-    - jcabi-github
+    - titan            # slow tests (~68 s per class); ~98 failing, borderline
+  # dropped: DSpace (~24 failing), sling (repo unavailable),
+  # jcabi-github (many missing commits/files) - per Chojnacki & Madeyski 2026
 split:            # temporal, by job order (seq)
   train: 0.6
   validation: 0.1

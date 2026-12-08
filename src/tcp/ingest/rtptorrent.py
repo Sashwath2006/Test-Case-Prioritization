@@ -1,4 +1,4 @@
-"""RTPTorrent adapter (Phase 1, Sat 24 Oct).
+"""RTPTorrent adapter: the two per-project CSVs into the common schema (tcp.core.schema).
 
 Layout per the RTPTorrent paper (Mattis et al., MSR 2020, Fig. 1):
   <raw>/<project>/<project>.csv        job_id, test, index, duration, count, failures, errors, skipped
@@ -6,6 +6,7 @@ Layout per the RTPTorrent paper (Mattis et al., MSR 2020, Fig. 1):
   <raw>/repo/<project>/                 Git repository
 Column names in the real files may differ slightly; ALIASES maps them.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .schema import JOBS, MIN_DURATION_S, TEST_RUNS
+from tcp.core.schema import JOBS, MIN_DURATION_S, TEST_RUNS
 
 # canonical name -> accepted spellings (compared case-insensitively)
 ALIASES: dict[str, list[str]] = {
@@ -54,22 +55,28 @@ def find_projects(raw: Path) -> dict[str, Path]:
     return out
 
 
+TEST_CSV_COLUMNS = ["job_id", "test", "index", "duration", "count", "failures", "errors", "skipped"]
+
+
 def read_test_csv(path: Path) -> pd.DataFrame:
+    """Read <project>.csv and rename its columns to the canonical names."""
     df = pd.read_csv(path)
-    return resolve_columns(df, ["job_id", "test", "index", "duration", "count", "failures", "errors", "skipped"])
+    return resolve_columns(df, TEST_CSV_COLUMNS)
 
 
 def to_test_runs(df: pd.DataFrame) -> pd.DataFrame:
-    """Apply the verdict and duration rules from the Phase 1 plan."""
-    runs = pd.DataFrame({
-        "job_id": df["job_id"].astype("int64"),
-        "test_id": df["test"].astype(str),
-        "orig_index": df["index"].astype("int64"),
-        "methods_run": df["count"].astype("int64"),
-        "failed": (df["failures"] + df["errors"]) > 0,
-        "skipped": df["skipped"] >= df["count"],
-        "duration_s": np.maximum(df["duration"].astype(float).clip(lower=0), MIN_DURATION_S),
-    })
+    """Apply the verdict and duration rules (AGENTS.md, "RTPTorrent facts")."""
+    runs = pd.DataFrame(
+        {
+            "job_id": df["job_id"].astype("int64"),
+            "test_id": df["test"].astype(str),
+            "orig_index": df["index"].astype("int64"),
+            "methods_run": df["count"].astype("int64"),
+            "failed": (df["failures"] + df["errors"]) > 0,
+            "skipped": df["skipped"] >= df["count"],
+            "duration_s": np.maximum(df["duration"].astype(float).clip(lower=0), MIN_DURATION_S),
+        }
+    )
     return runs
 
 
@@ -136,9 +143,7 @@ def build_tables(
 
     runs = runs[runs["job_id"].isin(set(commits["job_id"]))].reset_index(drop=True)
 
-    per_job = runs.groupby("job_id").agg(
-        n_tests=("test_id", "size"), has_failure=("failed", "any")
-    )
+    per_job = runs.groupby("job_id").agg(n_tests=("test_id", "size"), has_failure=("failed", "any"))
     jobs = per_job.reset_index().merge(
         commits.rename(columns={"commit": "commit_sha"}), on="job_id", how="left"
     )
@@ -157,7 +162,9 @@ def build_tables(
     )
     jobs["lines_added"] = jobs["lines_added"].fillna(0).astype("int64")
     jobs["lines_deleted"] = jobs["lines_deleted"].fillna(0).astype("int64")
-    jobs["parent_sha"] = jobs["parent_sha"].where(jobs["parent_sha"].notna(), None)
+    # object dtype keeps None for "no parent": pandas >= 3 would turn None back into NaN in a string column
+    parent = jobs["parent_sha"].astype(object)
+    jobs["parent_sha"] = parent.where(parent.notna(), None)
     jobs["job_id"] = jobs["job_id"].astype("int64")
     jobs["n_tests"] = jobs["n_tests"].astype("int64")
     jobs["has_failure"] = jobs["has_failure"].astype(bool)

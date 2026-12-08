@@ -1,4 +1,5 @@
 """git_diffs against a real throwaway repo: root commit, edit, merge, rename, binary."""
+
 from __future__ import annotations
 
 import subprocess
@@ -11,7 +12,8 @@ from tcp.ingest.git_diffs import EMPTY_TREE, build_diffs, commit_exists, first_p
 
 
 def run(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True)
+    return out.stdout.strip()
 
 
 def commit(repo: Path, msg: str) -> str:
@@ -64,7 +66,7 @@ def test_missing_commit_raises(repo):
 def test_root_commit_diffs_against_empty_tree(repo):
     r, sha = repo
     parent, files, added, deleted = numstat(r, sha["root"])
-    assert parent is None                      # no parent: all files count as added
+    assert parent is None  # no parent: all files count as added
     assert sorted(files) == ["README.md", "src/A.java"]
     assert (added, deleted) == (4, 0)
     assert first_parent(r, sha["root"]) is None
@@ -76,7 +78,7 @@ def test_ordinary_commit_counts_lines(repo):
     parent, files, added, deleted = numstat(r, sha["edit"])
     assert parent == sha["root"]
     assert files == ["src/A.java"]
-    assert (added, deleted) == (3, 1)          # b->b2 counts as 1 add + 1 del, plus d,e
+    assert (added, deleted) == (3, 1)  # b->b2 counts as 1 add + 1 del, plus d,e
 
 
 def test_merge_uses_first_parent_as_base(repo):
@@ -94,10 +96,10 @@ def test_merge_uses_first_parent_as_base(repo):
 def test_rename_reports_new_path_and_binary_counts_zero_lines(repo):
     r, sha = repo
     _, files, added, deleted = numstat(r, sha["ren"])
-    assert "src/Renamed.java" in files         # new path, not the old one
+    assert "src/Renamed.java" in files  # new path, not the old one
     assert "src/A.java" not in files
-    assert "blob.bin" in files                 # binary file still a change
-    assert (added, deleted) == (0, 0)          # pure rename + binary: no line counts
+    assert "blob.bin" in files  # binary file still a change
+    assert (added, deleted) == (0, 0)  # pure rename + binary: no line counts
 
 
 def test_build_diffs_caches_and_reports_missing(repo, tmp_path):
@@ -107,7 +109,7 @@ def test_build_diffs_caches_and_reports_missing(repo, tmp_path):
 
     diffs, missing = build_diffs(r, shas, cache=cache)
     assert missing == ["0" * 40]
-    assert len(diffs) == 2                      # de-duplicated, missing one skipped
+    assert len(diffs) == 2  # de-duplicated, missing one skipped
     assert cache.exists()
 
     # second call reuses the cache and only fetches the new sha

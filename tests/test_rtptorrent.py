@@ -1,22 +1,24 @@
 import pandas as pd
 import pytest
 
-from tcp.ingest.rtptorrent import build_tables, resolve_columns, to_test_runs
-from tcp.ingest.schema import JOBS, TEST_RUNS, validate_pair
+from tcp.core.schema import JOBS, TEST_RUNS, validate_pair
+from tcp.ingest.rtptorrent import TEST_CSV_COLUMNS, build_tables, resolve_columns, to_test_runs
 
 
 def test_aliases_and_rules():
-    raw = pd.DataFrame({
-        "travisJobId": [1, 1, 1],
-        "testName": ["A", "B", "C"],
-        "index": [0, 1, 2],
-        "duration": [0.0, -0.2, 2.5],
-        "count": [3, 2, 1],
-        "failures": [0, 1, 0],
-        "errors": [0, 0, 0],
-        "skipped": [0, 0, 1],
-    })
-    df = resolve_columns(raw, ["job_id", "test", "index", "duration", "count", "failures", "errors", "skipped"])
+    raw = pd.DataFrame(
+        {
+            "travisJobId": [1, 1, 1],
+            "testName": ["A", "B", "C"],
+            "index": [0, 1, 2],
+            "duration": [0.0, -0.2, 2.5],
+            "count": [3, 2, 1],
+            "failures": [0, 1, 0],
+            "errors": [0, 0, 0],
+            "skipped": [0, 0, 1],
+        }
+    )
+    df = resolve_columns(raw, TEST_CSV_COLUMNS)
     runs = to_test_runs(df)
     assert runs["failed"].tolist() == [False, True, False]
     assert runs["skipped"].tolist() == [False, False, True]
@@ -34,20 +36,24 @@ PROJECT = "Demo"
 def raw(tmp_path):
     d = tmp_path / PROJECT
     d.mkdir()
-    pd.DataFrame({
-        "travisJobId": [300, 300, 100, 100, 100, 200],
-        "testName": ["pkg.A", "pkg.B", "pkg.A", "pkg.A", "pkg.B", "pkg.A"],
-        "index": [0, 1, 0, 0, 1, 0],
-        "duration": [1.5, 2.0, 0.4, 0.6, -3.0, 9.0],
-        "count": [4, 2, 4, 1, 2, 4],
-        "failures": [0, 0, 0, 0, 0, 0],
-        "errors": [0, 1, 0, 0, 0, 0],
-        "skipped": [0, 0, 0, 0, 2, 0],
-    }).to_csv(d / f"{PROJECT}.csv", index=False)
-    pd.DataFrame({
-        "travisJobId": [100, 300],
-        "git_commit": ["bbb", "aaa"],
-    }).to_csv(d / "built_commits.csv", index=False)
+    pd.DataFrame(
+        {
+            "travisJobId": [300, 300, 100, 100, 100, 200],
+            "testName": ["pkg.A", "pkg.B", "pkg.A", "pkg.A", "pkg.B", "pkg.A"],
+            "index": [0, 1, 0, 0, 1, 0],
+            "duration": [1.5, 2.0, 0.4, 0.6, -3.0, 9.0],
+            "count": [4, 2, 4, 1, 2, 4],
+            "failures": [0, 0, 0, 0, 0, 0],
+            "errors": [0, 1, 0, 0, 0, 0],
+            "skipped": [0, 0, 0, 0, 2, 0],
+        }
+    ).to_csv(d / f"{PROJECT}.csv", index=False)
+    pd.DataFrame(
+        {
+            "travisJobId": [100, 300],
+            "git_commit": ["bbb", "aaa"],
+        }
+    ).to_csv(d / "built_commits.csv", index=False)
     return tmp_path
 
 
@@ -78,24 +84,26 @@ def test_build_tables_schema_and_order(raw):
 def test_duplicate_test_rows_are_folded(raw):
     _, runs = build_tables(raw, PROJECT)
     a = runs[(runs["job_id"] == 100) & (runs["test_id"] == "pkg.A")]
-    assert len(a) == 1                       # one row per (job, test)
-    assert a["duration_s"].item() == pytest.approx(1.0)   # 0.4 + 0.6
-    assert a["methods_run"].item() == 5                   # 4 + 1
+    assert len(a) == 1  # one row per (job, test)
+    assert a["duration_s"].item() == pytest.approx(1.0)  # 0.4 + 0.6
+    assert a["methods_run"].item() == 5  # 4 + 1
 
     # the negative duration is clamped, not dropped
     b = runs[(runs["job_id"] == 100) & (runs["test_id"] == "pkg.B")]
     assert b["duration_s"].item() == pytest.approx(0.01)
-    assert bool(b["skipped"].item()) is True              # skipped 2 >= count 2
+    assert bool(b["skipped"].item()) is True  # skipped 2 >= count 2
 
 
 def test_diffs_join_on_commit(raw):
-    diffs = pd.DataFrame({
-        "commit_sha": ["aaa"],
-        "parent_sha": ["zzz"],
-        "changed_files": [["src/main/java/pkg/A.java"]],
-        "lines_added": [10],
-        "lines_deleted": [2],
-    })
+    diffs = pd.DataFrame(
+        {
+            "commit_sha": ["aaa"],
+            "parent_sha": ["zzz"],
+            "changed_files": [["src/main/java/pkg/A.java"]],
+            "lines_added": [10],
+            "lines_deleted": [2],
+        }
+    )
     jobs, runs = build_tables(raw, PROJECT, diffs=diffs)
     validate_pair(jobs, runs)
     j300 = jobs[jobs["job_id"] == 300].iloc[0]

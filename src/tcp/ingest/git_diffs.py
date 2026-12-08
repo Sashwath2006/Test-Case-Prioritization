@@ -10,6 +10,7 @@ those files are new to the branch this build tested. The second parent is never
 used as the base, which would instead credit the merge with the mainline's own
 commits since the branch point.
 """
+
 from __future__ import annotations
 
 import subprocess

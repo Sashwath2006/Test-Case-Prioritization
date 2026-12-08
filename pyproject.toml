@@ -3,6 +3,9 @@ name = "tcp"
 version = "0.1.0"
 description = "Cost-aware, change-aware ML test case prioritization for CI"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Sashwath" }]
 dependencies = [
   "pandas==2.2.3",
   "pyarrow==17.0.0",
@@ -16,13 +19,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==8.3.3"]
+dev = ["pytest==8.3.3", "ruff==0.16.9"]
 
 [project.scripts]
-tcp = "tcp.cli:main"
+tcp = "tcp.integrations.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
@@ -31,3 +34,14 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tcp"]

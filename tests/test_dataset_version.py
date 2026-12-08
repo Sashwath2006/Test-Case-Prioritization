@@ -4,6 +4,7 @@ A results table citing one dataset release while the archive on disk is another
 is an unanswerable viva question, so the version, record, archive name and MD5
 live in configs/projects.yaml and are checked against scripts/fetch_rtptorrent.sh.
 """
+
 from __future__ import annotations
 
 import re
@@ -20,7 +21,7 @@ def test_config_records_dataset_version():
     cfg = yaml.safe_load(CONFIG.read_text())
     for key in ("dataset_version", "dataset_zenodo_record", "dataset_archive", "dataset_md5"):
         assert cfg.get(key), f"configs/projects.yaml is missing {key}"
-    assert cfg["dataset_version"] == "1.0"          # AGENTS.md: the version the paper cites
+    assert cfg["dataset_version"] == "1.0"  # AGENTS.md: the version the paper cites
     assert cfg["dataset_zenodo_record"] == 3712290
     assert re.fullmatch(r"[0-9a-f]{32}", cfg["dataset_md5"])
 

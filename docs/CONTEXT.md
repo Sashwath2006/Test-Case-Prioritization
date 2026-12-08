@@ -1,0 +1,127 @@
+# Project context
+
+Background for anyone picking this project up, Sashwath or an AI agent. Read it with [`AGENTS.md`](../AGENTS.md) (rules for working on the code), [`PLAN.md`](PLAN.md) (scope and schedule) and [`ARCHITECTURE.md`](ARCHITECTURE.md) (code layout and design decisions). [`PRODUCT.md`](PRODUCT.md) covers what happens after the thesis.
+
+Last updated: Tue 8 Dec 2026.
+
+## The project in plain words
+
+CI runs a project's whole test suite on every commit. Big suites take minutes or hours, and if the failing test sits near the end, the developer waits that long to learn that something broke.
+
+This project reorders the tests so the ones most likely to catch this commit's bug run first (test case prioritization, TCP), and measures what that saves in CI time, money and energy. After the thesis, the same code becomes an open-source tool that works on any git repository (see PRODUCT.md).
+
+Each test class in a CI job gets three separate signals:
+
+- **P, failure probability.** Tests that failed often or recently tend to fail again. An XGBoost classifier learns this from the test history.
+- **R, change relevance.** How related a test is to the files this commit changed, using only things every repository has: how often the test and those files were edited together in past commits (co-change), how similar the diff text is to the test's text (BM25), and how often the test failed when those files changed before (co-failure). Name and package matching is an optional extra.
+- **C, execution cost.** How long the test takes. A cheap test that catches the same failure gives the answer sooner.
+
+A formula fuses them: `score = α log P + β log(ε + R) − γ log C`. High risk, high relevance and low cost run first.
+
+The contribution is the ablation (E2): adding one signal at a time (P, P+R, P+C, P+R+C) and showing what each adds. That is why P, R and C stay in separate modules.
+
+Analogy for the viva: a mechanic checks the parts near the repair you just had (R) and the parts that broke before (P), and does the quick checks before the slow ones (C).
+
+One line: *Run the tests most likely to catch this commit's bug, cheapest first, in any language, and prove that each signal helps.*
+
+## Dataset
+
+RTPTorrent (MSR 2020), version 1.0: Zenodo record 3712290, DOI 10.5281/zenodo.3712290. It holds real CI histories (2007–2016) of 20 open-source Java projects: for each job, the test classes that ran, their verdicts and durations, and the commit. Each project's Git repository supplies the diffs and source text. The facts that shape the design (a test is a test class, the job is the unit, no timestamps so jobs are ordered by `seq`) are in `AGENTS.md` under "RTPTorrent facts".
+
+Projects (chosen 8 Dec, confirm with `make survey`):
+
+- **okhttp** (github.com/square/okhttp): HTTP client library. About 5,400 cycles with 6.5% failing (about 350 failing), about 43 test classes per cycle. Main results project.
+- **cloudify** (github.com/CloudifySource/cloudify, archived): cloud deployment platform. About 5,000 cycles with 2.6% failing (about 130 failing), about 55 test classes, the most CI time of the usable projects. Second results project and the cost story.
+- **HikariCP** (github.com/brettwooldridge/HikariCP): JDBC connection pool. Small and fast; probably below the Gate 1 bars (about 84 failing, about 14 test classes). Development only.
+- **titan** (github.com/thinkaurelius/titan): graph database, very slow tests (about 68 s per class). Backup.
+
+Cycle counts and failure rates come from the TCPFramework study (Chojnacki & Madeyski 2026, after its own filtering); failing counts are estimates (cycles × failure rate). That study also found sling's repository unavailable and jcabi-github missing many commits or files, so neither is a backup, and DSpace has too few failing jobs (about 24).
+
+## Glossary
+
+- **Job:** one CI run of the suite for one commit; the unit that is ranked and evaluated. One build can have several jobs.
+- **seq:** the order of jobs (rank of `job_id`). A feature for a job may use only jobs with a smaller `seq`.
+- **Temporal split:** first 60% of jobs for training, next 10% for validation (all tuning happens here), last 30% for testing. Never shuffled.
+- **APFD:** how early the failures are found, by position in the order (1 is best).
+- **APFDc:** the same, weighted by test durations, so it measures how early in time.
+- **TTFF:** time to first failure, in seconds.
+- **Budget recall at x%:** share of failing tests that finish within x% of the suite's total time.
+- **Co-change:** a test file and a source file edited in the same commits; mined from `git log`.
+- **BM25:** a standard text-search ranking; here the diff is the query and the test files are the documents.
+- **Gate:** a result that must exist before the next phase starts (see PLAN.md).
+- **Fail-fast saving:** CI time saved on failing jobs when CI stops at the first failure and failures come earlier.
+- **Safe selection, ACI, exploration (stretch):** skipping low-risk tests with a threshold that adaptive conformal inference keeps at a target miss rate, while still running a few skipped tests so the model keeps learning. Spec in PLAN.md.
+
+## Where things are
+
+- The original implementation plan of 18 Oct 2026 is a separate document, not in this repository. `docs/PLAN.md` replaced its schedule and scope on 8 Dec; its component specs and rationale still hold.
+- This repository:
+  - `AGENTS.md` (rules), `README.md` (GitHub front page), `docs/PLAN.md`, `docs/CONTEXT.md` (this file), `docs/ARCHITECTURE.md`, `docs/PRODUCT.md`.
+  - `src/tcp/core/` (language-neutral core), `src/tcp/ingest/` (input adapters), `src/tcp/integrations/` (CLI and runner adapters). `tests/test_layers.py` keeps the core free of the other layers.
+  - `data/raw/rtp-torrent-v1.zip`: the dataset archive, partly downloaded (see Status). `data/` is git-ignored.
+  - `notes/`: private working notes (schedule, open personal questions). Git-ignored, never pushed.
+  - `scripts/fetch_rtptorrent.sh`: resumable download with MD5 and zip checks.
+
+## Status on 8 Dec 2026
+
+Phase 1 is in progress. The schedule was rebuilt on 8 Dec (PLAN.md).
+
+Done:
+
+- Repo scaffold, pinned dependencies, Makefile (with `help`, `lint`, `format` and `clean` targets since 8 Dec).
+- `core/schema.py` (moved from `ingest/schema.py` on 8 Dec): the common `jobs` and `test_runs` tables, with validation.
+- `scripts/survey.py`: ranks RTPTorrent projects against the Gate 1 criteria. Checked only on a fake dataset so far.
+- `ingest/rtptorrent.py::build_tables`: joins the two RTPTorrent CSVs into `jobs` and `test_runs`, with `seq` and the verdict and duration rules.
+- `ingest/git_diffs.py::numstat`: per-commit `git diff --numstat -M` against the first parent, handling renames, binary files and root commits, cached to Parquet.
+- Dataset version fixed to v1.0 and recorded in `configs/projects.yaml`.
+- 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
+
+Not done:
+
+- The dataset download stopped at 1.36 GB of 4.14 GB after 4 attempts on 29 Oct. Resume with `bash scripts/fetch_rtptorrent.sh`.
+- The rest of Phase 1: survey on real data, confirming the projects, processed Parquet files, the `seq` check, the join report.
+- Everything in Phases 2–4. Those modules exist only as placeholder files.
+- No report chapters in `report/`. Check whether any were written elsewhere.
+
+8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
+
+Tests: 20 tests, all passing on 8 Dec with the pinned versions (Python 3.11, pandas 2.2.3) and with Python 3.13 and pandas 3.0.5. `make lint` is clean.
+
+Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
+
+## Decisions log
+
+- **18 Oct 2026.** Original plan: 3 projects, 4 baselines, P + R + C with formula fusion, experiments E1–E6.
+- **29 Oct 2026.** Use RTPTorrent v1.0, the version the paper cites, so its APFD figures are a valid sanity check. v0.9 is the fallback.
+- **8 Dec 2026, re-plan (PLAN.md).** Cut: GitHub Action, E5 cold-start study, E3 learned ranker + SHAP, the pytest plugin demo with its JUnit adapter (both move to product v0.1), and the third project.
+- **8 Dec 2026, projects.** okhttp and cloudify for results, HikariCP for development, titan as backup (replacing DSpace, sling and jcabi-github). To confirm with `make survey`.
+- **8 Dec 2026, scope ("option C").** R is language-neutral (co-change and BM25, plus co-failure; name rules optional). The cost work shrinks to a cost report (E7: fail-fast savings, money and CO₂, net of overhead). Safe selection with ACI (E7a) and exploration (E7b), agreed earlier the same day, move to stretch and to product v0.3.
+- **8 Dec 2026, architecture (ARCHITECTURE.md).** Unit of a test = test file (class in Java); Parquet store for the thesis, SQLite for the product; XGBoost for the thesis, scikit-learn HistGradientBoosting as the product default; test identity = repo-relative test file path; default product mode `order`; rename `tcp` before v0.1; layers `core` / `ingest` / `integrations`.
+- **8 Dec 2026, product (PRODUCT.md).** After the thesis, release as an open-source CLI and Python library delivered through a GitHub Action and test-runner plugins (pytest first; Jest and JUnit 5 next; an MCP/agent tool), not as SaaS. v0.1 planned for January–February 2027.
+- **8 Dec 2026, repository.** Apache-2.0 licence. Personal notes live in the git-ignored `notes/` folder; public docs keep no schedule or personal details.
+
+## Ideas considered on 8 Dec (not in scope)
+
+Material for Ch 6 "Future work", or to pick up only if time is left after Gate 4. Effort estimates are rough. The product roadmap is in PRODUCT.md.
+
+- **Self-tuning fusion with a contextual bandit.** Thompson sampling over a grid of α, β, γ, with each job's APFDc as the reward; compare with RETECS (Spieker et al. 2017). About 5–6 hours.
+- **Code embeddings for R.** Embed the changed code and each test class with a small local model (for example through Ollama). Mattis et al. (2024) found embedding models best at judging test relevance and simple IR surprisingly competitive, so BM25 comes first. About 1–1.5 days.
+- **Drift-triggered retraining.** Retrain only when a drift detector such as ADWIN fires, instead of every 50 jobs. About 3 hours.
+- **Cross-project transfer.** Train on one project and rank another with no history. About 2 hours if the pipeline is generic.
+- **What-if CI replay dashboard.** Replay history under each strategy and show runner-minutes, money, CO₂ and failures caught over time. About 4 hours.
+- **Skip tests for docs- or config-only diffs.** Measure how many jobs qualify and whether any still failed. About 2 hours.
+- **Future work only:** flaky test detection and quarantine, build outcome prediction with a smoke suite, duration-balanced test sharding, suite minimization from co-failure clusters, a GNN on the file–test graph, LLM-written pull-request comments, mutation testing.
+
+Related work gathered on 8 Dec: Peng, Shi & Zhang, ISSTA 2020 (IR-based TCP on real failures, hybrids with history and cost); Mattis, Dürsch & Hirschfeld 2019 (lexical test prioritization); CEMENT (test–code links from co-evolution, arXiv 2203.11343); Machalica et al. 2019 (Facebook predictive test selection); Microsoft "Data-driven test selection at scale"; DANTE (ICSE 2026, training-free selection and prioritization); Chojnacki & Madeyski 2026 (TCPFramework on RTPTorrent, code at github.com/LechMadeyski/MSc25TomaszChojnacki).
+
+## Open questions
+
+1. The product's new name (decide before v0.1, after checking PyPI, npm and GitHub).
+
+## Starting a session
+
+1. Read `AGENTS.md`, this file and `docs/PLAN.md` (and `docs/ARCHITECTURE.md` before adding a module), plus `notes/PRIVATE.md` if it exists.
+2. Run `make lint test` and `git log --oneline -15`, and check which gate outputs exist in `results/`.
+3. If the dataset archive is incomplete, resume the download first.
+4. Work on the next unchecked task in the current phase.
+5. At the end, update the Status and Decisions sections of this file.

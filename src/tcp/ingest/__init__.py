@@ -1,1 +1,1 @@
-"""Input adapters. Each adapter writes the common schema in schema.py."""
+"""Input adapters. Each adapter writes the common schema in tcp.core.schema."""

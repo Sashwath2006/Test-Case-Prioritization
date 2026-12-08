@@ -2,7 +2,7 @@
 
 Continuous integration (CI) runs a project's whole test suite on every commit. When the suite is large and the failing test sits near the end, developers wait a long time to learn that something broke, and every run spends runner time, money and energy.
 
-This project ranks the tests of each CI job so that the ones most likely to catch the current change's bug run first, cheapest first. It then decides which low-risk tests can be skipped while keeping the long-run miss rate under a target. It is evaluated on real CI histories from the [RTPTorrent](https://doi.org/10.5281/zenodo.3712290) dataset.
+This project ranks the tests of each CI job so that the ones most likely to catch the current change's bug run first, cheapest first. It also measures what that saves in CI time, money and energy, and works from signals every repository has, so it is not tied to one language. It is evaluated on real CI histories from the [RTPTorrent](https://doi.org/10.5281/zenodo.3712290) dataset.
 
 > **Status:** work in progress, final year project (B.Tech AI & Data Science, 2026–27). The data pipeline is being built; results will be added here as the experiments run. See [Roadmap](#roadmap).
 
@@ -13,7 +13,7 @@ Each test class in a CI job gets three separate scores:
 | Signal | Question | How |
 | --- | --- | --- |
 | **P**: failure probability | Is this test likely to fail? | XGBoost classifier on the test's history (failure rate, recent failures, runs since last failure), retrained on a rolling window |
-| **R**: change relevance | Is this test related to what changed? | Past co-failure with the changed files (smoothed), test/source name match (`Foo.java` and `FooTest`), shared package depth |
+| **R**: change relevance | Is this test related to what changed? | How often the test and the changed files were edited together in past commits (co-change), text similarity between the diff and the test code (BM25), and past co-failure. No language-specific rules needed |
 | **C**: execution cost | How long does it take? | Mean duration, median of the last 5 runs, variance |
 
 A fusion formula combines them, and the tests run in descending order of score:
@@ -36,19 +36,19 @@ flowchart LR
     C --> F
     F --> O["ranked tests"]
     O --> E["evaluation<br/>APFD, APFDc, TTFF"]
-    O --> S["safe selection<br/>adaptive threshold"]
+    O --> S["cost report<br/>minutes, money, CO₂"]
     O -.->|new verdicts| I
 ```
 
 ### Reducing CI cost (planned)
 
-On top of the ranking, the project measures and reduces what CI actually spends:
+On top of the ranking, the project measures what CI actually spends and saves:
 
-- **Safe test selection.** Tests run in ranked order and stop when the predicted risk left in the unrun tests falls below a threshold τ. Adaptive conformal inference (ACI) updates τ after every job, so that the long-run share of failing jobs whose failures were all skipped tracks a target such as 5%. Skipped tests are deferred to a periodic full run.
-- **Exploration for skipped tests.** Skipped tests produce no results, so the model stops learning about them. A small share of them still runs, and the project measures how much this recovers.
 - **Fail-fast savings.** If CI stops at the first failure, a better order ends failing jobs sooner.
 - **Cost in money and CO₂.** Saved runner-minutes are converted to money and emissions using configurable rates.
 - **Net saving.** The ranker's own overhead (features, scoring, retraining) is subtracted from what it saves.
+
+Later releases add **safe test selection**: skipping low-risk tests while adaptive conformal inference keeps the long-run share of missed failing jobs at a target such as 5%, with a little exploration so the model keeps learning about skipped tests. See [`docs/PRODUCT.md`](docs/PRODUCT.md).
 
 ## Evaluation
 
@@ -73,8 +73,7 @@ All experiments use a **temporal split**: jobs are ordered by `seq`, the first 6
 | E2 | What does each signal add? (P → P+R → P+C → P+R+C) |
 | E4 | How many failures are caught when CI has only 10/25/50% of the suite's time? |
 | E6 | Do the results hold on each project? |
-| E7a | How much CI time can be skipped while keeping the miss rate on target? |
-| E7b | Does skipping starve the model of labels, and does exploration fix it? |
+| E7 | How much CI time, money and CO₂ does a better order save, net of the ranker's own cost? |
 
 Every number reported comes from a script: experiments read a YAML file in `configs/experiments/` and write a CSV to `results/`.
 
@@ -125,6 +124,8 @@ make survey     # writes results/phase1_survey.csv
 | --- | --- | --- |
 | `make setup` | Install the package and dev dependencies | Ready |
 | `make test` | Run the unit tests | Ready |
+| `make lint` / `make format` | Check / fix style and import order (ruff) | Ready |
+| `make clean` | Remove caches and build leftovers (never touches `data/` or `results/`) | Ready |
 | `make survey` | Check RTPTorrent projects against the data criteria | Ready |
 | `make data` | Build the processed tables for the chosen projects | Planned |
 | `make experiments` | Run the experiments into `results/` | Planned |
@@ -134,45 +135,54 @@ make survey     # writes results/phase1_survey.csv
 ## Repository layout
 
 ```
-configs/        projects.yaml, test-to-source naming rules, experiment configs
-data/           raw/, interim/, processed/ (git-ignored)
-docs/           PLAN.md (scope and schedule), CONTEXT.md (background and status)
+configs/          projects.yaml, optional naming rules, experiment configs
+data/             raw/, interim/, processed/ (git-ignored)
+docs/             PLAN.md, CONTEXT.md, ARCHITECTURE.md, PRODUCT.md
 src/tcp/
-  ingest/       schema.py (common tables), rtptorrent.py, git_diffs.py
-  features/     history.py, change.py, cost.py
-  models/       failure_model.py
-  fusion/       engine.py
-  eval/         metrics.py, budget.py, harness.py, stats.py
-  explain/      explain.py
-  cli.py        tcp rank --build <id>
-scripts/        survey.py, fetch_rtptorrent.sh
-experiments/    one script per experiment
-results/        CSVs written by scripts and experiments
-report/         figures built from results/
-tests/          unit tests
+  core/           language-neutral; imports nothing from ingest/ or integrations/
+    schema.py     the data contract
+    signals/      history.py (P), change.py (R), cost.py (C)
+    models/       failure_model.py
+    fusion/       engine.py
+    policy/       order, fail-fast, select
+    explain/      explain.py
+    eval/         metrics.py, harness.py, budget.py, stats.py
+  ingest/         input adapters: rtptorrent.py, git_diffs.py, junit_xml.py
+  integrations/   cli.py (tcp rank --build <id>), runners/
+scripts/          survey.py, fetch_rtptorrent.sh
+experiments/      one script per experiment
+results/          CSVs written by scripts and experiments
+report/           figures built from results/
+tests/            unit tests, including test_layers.py (keeps core independent)
 ```
 
-Some modules are still placeholders; they are filled in phase by phase.
+Some modules are still placeholders; they are filled in phase by phase. The layering is explained in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
 - [x] Repository scaffold and common data schema
 - [x] RTPTorrent ingestion (jobs and test runs, verdict and duration rules)
 - [x] Per-commit Git diffs (renames, binary files, root commits)
+- [x] Language-neutral core separated from dataset adapters and entry points
 - [ ] Data feasibility check and join report on the chosen projects
 - [ ] Evaluation harness, metrics and baselines (E1)
 - [ ] Failure model, change relevance, cost and fusion (E2)
 - [ ] Budget curves, per-project results, explanations (E4, E6)
-- [ ] Safe selection and cost layer (E7)
+- [ ] Cost report: fail-fast savings, money and CO₂ (E7)
 - [ ] Report and `make reproduce`
+- [ ] Open-source release for any repository: CLI, GitHub Action, pytest plugin
 
-The detailed plan, with gates and dates, is in [`docs/PLAN.md`](docs/PLAN.md).
+The detailed plan, with gates and dates, is in [`docs/PLAN.md`](docs/PLAN.md); the design is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the release plan in [`docs/PRODUCT.md`](docs/PRODUCT.md).
 
 ## Dataset citation
 
 Toni Mattis, Patrick Rein, Falco Dürsch and Robert Hirschfeld. 2020. *RTPTorrent: An Open-source Dataset for Evaluating Regression Test Prioritization.* In Proceedings of the 17th International Conference on Mining Software Repositories (MSR '20). https://doi.org/10.1145/3379597.3387458
 
 Dataset: https://doi.org/10.5281/zenodo.3712290
+
+## Licence
+
+Apache License 2.0, see [`LICENSE`](LICENSE). Copyright 2026 Sashwath.
 
 ## Author
 
