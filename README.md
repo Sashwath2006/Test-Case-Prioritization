@@ -83,7 +83,7 @@ To be added. Tables and figures will be generated from `results/*.csv`.
 
 ## Getting started
 
-Requirements: Python 3.11, Git, and enough disk space for the dataset (the archive alone is about 4.1 GB, plus room to unpack it).
+Requirements: Python 3.11, Git, and enough disk space for the dataset (the archive alone is about 4.1 GB, plus room to unpack it). On macOS, XGBoost also needs the OpenMP runtime: `brew install libomp`.
 
 ```bash
 git clone <this-repo-url> tcp
