@@ -8,13 +8,13 @@ Why the re-plan: work paused on Thu 29 Oct in Phase 1, and the old plan's featur
 
 ## Scope
 
-**MVP (must ship):** the pipeline on 3 RTPTorrent projects (okhttp, cloudify and HikariCP; titan as backup); 4 baselines (original order, random, shortest-first, recently-failed), plus the dataset's published matrix-naive and matrix-conditional-prob orders and the optimal order as a ceiling; P + R + C with formula fusion, where R is language-neutral (co-change and BM25, plus co-failure); APFD, APFDc, TTFF and budget recall; experiments E1, E2, E4 and E6; per-test explanations in `tcp rank --build <id>`, which is the demo.
+**MVP (must ship):** the pipeline on 3 RTPTorrent projects (okhttp, cloudify and titan; HikariCP for development); 4 baselines (original order, random, shortest-first, recently-failed), plus the dataset's published matrix-naive and matrix-conditional-prob orders and the optimal order as a ceiling; P + R + C with formula fusion, where R is language-neutral (co-change and BM25, plus co-failure); APFD, APFDc, TTFF and budget recall; experiments E1, E2, E4 and E6; per-test explanations in `tcp rank --build <id>`, which is the demo.
 
 **Cost report (after Gate 3 only):** E7: fail-fast savings; cost in runner-minutes, money and CO₂; net saving after the ranker's own overhead.
 
 **Stretch (only if ahead after Gate 4; otherwise product v0.3 and report Ch 6):** E7a safe test selection with an adaptive conformal threshold; E7b exploration for skipped tests. Spec below.
 
-**Cut on 8 Dec:** GitHub Action; E5 cold-start study (the cold-start fallback inside R stays); E3 learned ranker + SHAP; `ingest/junit_xml.py` and the pytest plugin demo (both move to product v0.1). The third project was cut too, then restored the same day when the real data showed HikariCP passes Gate 1.
+**Cut on 8 Dec:** GitHub Action; E5 cold-start study (the cold-start fallback inside R stays); E3 learned ranker + SHAP; `ingest/junit_xml.py` and the pytest plugin demo (both move to product v0.1). The third project was cut too, then restored the same day: titan passes Gate 1 (HikariCP does not: median 14 test classes per job).
 
 **Future work only (report Ch 6):** see "Ideas considered" in CONTEXT.md and the roadmap in PRODUCT.md.
 
@@ -32,9 +32,9 @@ Tick tasks (`[x]`) as they are committed. Paths are relative to `src/tcp/`.
 - [x] `scripts/build_data.py` → `data/processed/<project>/{jobs,test_runs}.parquet`; `scripts/join_report.py` → `results/phase1_join_report.md` (Gate 1 table, build-inference check, commit-date order on 50 sampled jobs); tested end to end on a tiny project (8 Dec)
 - [ ] Run `scripts/build_data.py` and `scripts/join_report.py` on the real data; commit `results/phase1_join_report.md`
 - [ ] `make survey` → `results/phase1_survey.csv` (all projects except SonarQube)
-- [ ] Confirm the projects from the join report (planned: okhttp, cloudify, HikariCP; backup: titan)
+- [ ] Confirm the projects from the join report: okhttp, cloudify, titan (HikariCP for development)
 
-**Gate 1** (per project, on jobs that have a commit): commits found in repo ≥ 95% · jobs with changed files ≥ 70% · failing jobs ≥ 100 · median test classes per job ≥ 20 · durations above the 0.01 s floor ≥ 80% · duration spread p90/p10 > 5× · `seq` unique and ≥ 90% of sampled jobs in commit-date order. Also reported: inferred builds against Travis build ids.
+**Gate 1** (per project, on jobs that have a commit): commits found in repo ≥ 95% · jobs with changed files ≥ 70% · failing jobs ≥ 100 · median test classes per job ≥ 20 · durations above the 0.01 s floor ≥ 80% · duration spread p90/p10 > 5× · `seq` unique and ≥ 90% of sampled jobs in commit-date order · no Travis build split by the build inference. Also reported: build agreement and merged builds.
 Fallbacks: missing commits → `git fetch --all` + `refs/pull/*`, else swap project · few diffs → `--unshallow`, root commits vs empty tree · few failures → swap in titan · slow ingest → one `git log --numstat --format=%H` pass per repo.
 Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repository is unavailable and jcabi-github has many missing commits or files, so neither is a backup; DSpace has too few failing jobs.
 
@@ -43,7 +43,7 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 - [x] `core/eval/metrics.py`: APFD, APFDc, TTFF, recall at 10/25/50% of suite time; unit tests on 2 hand-worked examples (8 Dec)
 - [ ] `core/eval/harness.py`: 60/10/30 split by `build_seq` (whole builds); run any ranker over the test jobs (only jobs with `has_failure`, and at least 6 test cases, as in the TCPFramework study); report on all failing jobs and on the offenders subset
 - [ ] Baselines: original order (`orig_index`), random (mean of 10 seeds), shortest-first, recently-failed (α = 0.8); also score the dataset's published `baseline/` orders (matrix-naive, matrix-conditional-prob, optimal)
-- [ ] Our metrics on the dataset's own recently-failed orders reproduce the paper (okhttp 79.5%, cloudify 91.2%, HikariCP 69.0%); our recently-failed baseline lands within a few points
+- [ ] Our metrics on the dataset's own recently-failed orders reproduce the paper (okhttp 79.5%, cloudify 91.2%, titan 75.0%; HikariCP 69.0% while developing); our recently-failed baseline lands within a few points
 - [ ] `core/signals/history.py` + `tests/test_no_leakage.py`
 - [ ] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight`
 - [ ] E1 → `results/e1_baselines.csv`

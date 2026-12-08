@@ -10,13 +10,12 @@ dataset_archive: rtp-torrent-v1.zip
 dataset_md5: bdcc1b88b1074fd14504d4776aada87f
 raw_dir: data/raw/rtptorrent
 projects:            # updated 8 Dec 2026 from the real files (docs/CONTEXT.md, "Dataset")
-  dev: HikariCP        # small: write and debug code here; also a results project
-  main:
-    - okhttp           # 779 failing jobs with commits, median 47 test classes per job
+  dev: HikariCP        # small: write and debug code here; fails Gate 1 (median 14 test classes per job)
+  main:                # all pass Gate 1 (results/phase1_join_report.md)
+    - okhttp           # 779 failing jobs, median 47 test classes per job
     - cloudify         # 496 failing jobs, most CI time: the cost story
-    - HikariCP         # 125 failing jobs, median 25 test classes per job
-  backups:
     - titan            # 254 failing jobs, slow tests (~68 s per class)
+  backups: []
   # dropped: DSpace (~24 failing), sling (repo unavailable),
   # jcabi-github (many missing commits/files) - per Chojnacki & Madeyski 2026
 split:            # temporal, by job order (seq)

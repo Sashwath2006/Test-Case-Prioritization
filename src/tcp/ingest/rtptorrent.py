@@ -190,20 +190,30 @@ def infer_builds(job_commits: dict[int, frozenset[str]], max_gap: int = MAX_SIBL
     return out
 
 
-def build_agreement(inferred: dict[int, int], real: pd.DataFrame) -> float:
-    """Share of jobs with a known Travis build whose inferred build holds exactly the same known jobs."""
+def compare_builds(inferred: dict[int, int], real: pd.DataFrame) -> dict[str, float]:
+    """Check inferred builds against Travis build ids where those are known.
+
+    - agreement: share of known jobs whose inferred build holds exactly the same known jobs.
+    - split_builds: Travis builds spread over several inferred builds. This is the dangerous error: a
+      job could then learn from a sibling that ran at the same time.
+    - merged_builds: inferred builds spanning several Travis builds. Harmless for leakage (it only hides
+      some history); in RTPTorrent these are a push build and a pull-request build of the same commits,
+      started moments apart.
+    """
     real = real[real["job_id"].isin(inferred)]
     if real.empty:
-        return float("nan")
+        return {"agreement": float("nan"), "split_builds": 0, "merged_builds": 0}
     by_real = real.groupby("build_id")["job_id"].apply(frozenset).to_dict()
     by_inferred: dict[int, set[int]] = {}
+    real_of = dict(zip(real["job_id"], real["build_id"], strict=True))
     for job in real["job_id"]:
         by_inferred.setdefault(inferred[job], set()).add(job)
-    hits = sum(
-        frozenset(by_inferred[inferred[job]]) == by_real[build]
-        for job, build in zip(real["job_id"], real["build_id"], strict=True)
-    )
-    return hits / len(real)
+    hits = sum(frozenset(by_inferred[inferred[job]]) == by_real[build] for job, build in real_of.items())
+    return {
+        "agreement": hits / len(real),
+        "split_builds": sum(len({inferred[j] for j in jobs}) > 1 for jobs in by_real.values()),
+        "merged_builds": sum(len({real_of[j] for j in jobs}) > 1 for jobs in by_inferred.values()),
+    }
 
 
 # --- assembling the tables -----------------------------------------------------------------------

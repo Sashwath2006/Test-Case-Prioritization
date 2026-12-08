@@ -13,6 +13,7 @@ import pytest
 from tcp.ingest.join_report import date_order_share, gate1_checks, gate1_metrics, render_markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+BUILDS_OK = {"agreement": 1.0, "split_builds": 0, "merged_builds": 0}
 
 
 def test_date_order_share():
@@ -40,7 +41,14 @@ def tables():
 def test_metrics_and_checks():
     jobs, runs = tables()
     m = gate1_metrics(
-        jobs, runs, raw_jobs=5, commits_total=40, commits_missing=1, date_order=0.95, build_agreement=1.0
+        jobs,
+        runs,
+        raw_jobs=5,
+        commits_total=40,
+        commits_missing=1,
+        date_order=0.95,
+        positive_durations=0.9,
+        builds_check=BUILDS_OK,
     )
     assert m["jobs_kept"] == pytest.approx(0.8)
     assert m["jobs_per_build"] == pytest.approx(4 / 3)
@@ -48,18 +56,29 @@ def test_metrics_and_checks():
     assert m["jobs_with_diff"] == pytest.approx(0.75)
     assert (m["failing_jobs"], m["failing_offenders"], m["pr_jobs"]) == (3, 2, 1)
     assert m["median_tests_per_job"] == 21
-    assert m["positive_durations"] == pytest.approx(0.8)
+    assert m["positive_durations"] == pytest.approx(0.9)
+    assert m["runs_above_floor"] == pytest.approx(0.8)
     checks = gate1_checks(m)
+    assert checks["split_builds"]
     assert checks["commits_in_repo"] and checks["jobs_with_diff"] and checks["commit_date_order"]
     assert not checks["failing_jobs"]  # 3 < 100
     m["commit_date_order"] = float("nan")
     assert not gate1_checks(m)["commit_date_order"]  # unknown never passes
+    m["split_builds"] = 1
+    assert not gate1_checks(m)["split_builds"]  # one leaky build fails the gate
 
 
 def test_markdown_marks_failures():
     jobs, runs = tables()
     m = gate1_metrics(
-        jobs, runs, raw_jobs=5, commits_total=4, commits_missing=0, date_order=1.0, build_agreement=1.0
+        jobs,
+        runs,
+        raw_jobs=5,
+        commits_total=4,
+        commits_missing=0,
+        date_order=1.0,
+        positive_durations=1.0,
+        builds_check=BUILDS_OK,
     )
     md = render_markdown({"Demo": m}, notes=["a note"])
     assert "| failing jobs | >= 100 | 3 **FAIL** |" in md
@@ -163,4 +182,5 @@ def test_build_data_and_join_report_end_to_end(project):
     assert "| commits found in repo | >= 95% | 100.0% pass |" in md
     assert "| sampled jobs in commit-date order | >= 90% | 100.0% pass |" in md
     assert "| inferred builds matching Travis build ids | 100.0% |" in md
+    assert "| Travis builds split by the inference | <= 0 | 0 pass |" in md
     assert (tmp / "results" / "phase1_join_report.csv").exists()

@@ -24,7 +24,13 @@ from tcp.ingest.join_report import (  # noqa: E402
     render_markdown,
     sample_jobs,
 )
-from tcp.ingest.rtptorrent import build_agreement, project_folder, read_baseline_builds, repo_path  # noqa: E402
+from tcp.ingest.rtptorrent import (  # noqa: E402
+    compare_builds,
+    project_folder,
+    read_baseline_builds,
+    read_test_csv,
+    repo_path,
+)
 
 
 def configured_projects(config: Path) -> list[str]:
@@ -53,7 +59,10 @@ def main() -> None:
         times = commit_times(repo_path(args.raw, p), sample["commit_sha"].tolist())
         order = date_order_share([times[s] for s in sample["commit_sha"] if s in times])
         inferred = dict(zip(jobs["job_id"], jobs["build_id"], strict=True))
-        agree = build_agreement(inferred, read_baseline_builds(project_folder(args.raw, p)))
+        folder = project_folder(args.raw, p)
+        builds_check = compare_builds(inferred, read_baseline_builds(folder))
+        raw_tests = read_test_csv(folder / f"{folder.name}.csv")
+        raw_tests = raw_tests[raw_tests["job_id"].isin(set(jobs["job_id"]))]
         results[p] = gate1_metrics(
             jobs,
             runs,
@@ -61,7 +70,8 @@ def main() -> None:
             commits_total=meta["commits_total"],
             commits_missing=meta["commits_missing"],
             date_order=order,
-            build_agreement=agree,
+            positive_durations=float((raw_tests["duration"] > 0).mean()),
+            builds_check=builds_check,
         )
         failed = [k for k, ok in gate1_checks(results[p]).items() if not ok]
         print(f"{p}: Gate 1 {'pass' if not failed else 'FAIL ' + ', '.join(failed)}")
@@ -70,8 +80,10 @@ def main() -> None:
         "Jobs without any commit in tr_all_built_commits.csv are dropped before every count "
         "except the first context row.",
         f"Commit-date order is checked on {args.sample} jobs sampled with seed 0, compared in seq order.",
-        "Build agreement compares inferred builds with Travis build ids, "
-        "which the baseline files give for failing jobs only.",
+        "Inferred builds are compared with Travis build ids, which the baseline files give for failing "
+        "jobs only. A split build would let a job learn from a sibling running at the same time; a merged "
+        "build only hides some history.",
+        "Median test classes counts distinct classes per job (a class logged twice in one job counts once).",
     ]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render_markdown(results, notes))

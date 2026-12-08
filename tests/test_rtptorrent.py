@@ -4,8 +4,8 @@ import pytest
 from tcp.core.schema import JOBS, TEST_RUNS, validate_pair
 from tcp.ingest.rtptorrent import (
     TEST_CSV_COLUMNS,
-    build_agreement,
     build_tables,
+    compare_builds,
     find_projects,
     infer_builds,
     project_folder,
@@ -187,10 +187,14 @@ def test_infer_builds_splits_on_gap_and_on_different_commits():
     }
 
 
-def test_build_agreement_against_travis_build_ids(raw):
+def test_inferred_builds_against_travis_build_ids(raw):
     jobs, _ = build_tables(raw, "Demo", built(raw))
     inferred = dict(zip(jobs["job_id"], jobs["build_id"], strict=True))
     real = read_baseline_builds(raw / FOLDER)
-    assert build_agreement(inferred, real) == 1.0
-    split = pd.DataFrame({"job_id": [300, 301], "build_id": [299, 300]})
-    assert build_agreement(inferred, split) == 0.0  # we merged two real builds
+    assert compare_builds(inferred, real) == {"agreement": 1.0, "split_builds": 0, "merged_builds": 0}
+
+    two_real = pd.DataFrame({"job_id": [300, 301], "build_id": [299, 300]})
+    assert compare_builds(inferred, two_real) == {"agreement": 0.0, "split_builds": 0, "merged_builds": 1}
+
+    one_real = pd.DataFrame({"job_id": [100, 300], "build_id": [99, 99]})  # we split one Travis build
+    assert compare_builds(inferred, one_real) == {"agreement": 0.0, "split_builds": 1, "merged_builds": 0}

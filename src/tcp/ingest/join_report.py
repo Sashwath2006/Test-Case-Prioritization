@@ -1,8 +1,9 @@
 """Gate 1 numbers for one project: does the joined data (test results + commits + changes) hold up?
 
 Criteria (docs/PLAN.md, Phase 1): commits found in repo >= 95% · jobs with a diff >= 70% · failing jobs
->= 100 · median test classes per job >= 20 · durations above the floor >= 80% · duration spread
-p90/p10 > 5x · jobs in commit-date order >= 90% (checked on a sample).
+>= 100 · median test classes per job >= 20 · durations > 0 s >= 80% (in the raw CSV: the schema floors
+durations at 0.01 s) · duration spread p90/p10 > 5x · jobs in commit-date order >= 90% (on a sample) ·
+no Travis build split by the build inference (that would leak a sibling job's result).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ GATE1: dict[str, tuple[str, float]] = {
     "positive_durations": (">=", 0.80),
     "duration_spread": (">", 5.0),
     "commit_date_order": (">=", 0.90),
+    "split_builds": ("<=", 0),
 }
 
 LABELS = {
@@ -29,9 +31,10 @@ LABELS = {
     "jobs_with_diff": "jobs with changed files",
     "failing_jobs": "failing jobs",
     "median_tests_per_job": "median test classes per job",
-    "positive_durations": "durations above the 0.01 s floor",
+    "positive_durations": "durations > 0 s (raw CSV)",
     "duration_spread": "duration spread p90/p10",
     "commit_date_order": "sampled jobs in commit-date order",
+    "split_builds": "Travis builds split by the inference",
 }
 
 
@@ -56,9 +59,11 @@ def gate1_metrics(
     commits_total: int,
     commits_missing: int,
     date_order: float,
-    build_agreement: float,
+    positive_durations: float,
+    builds_check: dict[str, float],
 ) -> dict[str, float]:
-    """Gate 1 numbers plus context for the report."""
+    """Gate 1 numbers plus context for the report. `positive_durations` comes from the raw CSV, because
+    test_runs floors durations at 0.01 s; `builds_check` is rtptorrent.compare_builds' result."""
     per_test = runs.groupby("test_id")["duration_s"].mean()
     p10, p90 = per_test.quantile(0.1), per_test.quantile(0.9)
     n_builds = jobs["build_id"].nunique()
@@ -68,14 +73,17 @@ def gate1_metrics(
         "jobs_kept": len(jobs) / raw_jobs if raw_jobs else float("nan"),
         "builds": n_builds,
         "jobs_per_build": len(jobs) / n_builds if n_builds else float("nan"),
-        "build_agreement": build_agreement,
+        "build_agreement": builds_check["agreement"],
+        "split_builds": builds_check["split_builds"],
+        "merged_builds": builds_check["merged_builds"],
         "commits_in_repo": 1 - commits_missing / commits_total if commits_total else float("nan"),
         "jobs_with_diff": float(jobs["changed_files"].map(len).gt(0).mean()),
         "failing_jobs": int(jobs["has_failure"].sum()),
         "failing_offenders": int((jobs["has_failure"] & jobs["is_offender"]).sum()),
         "pr_jobs": int(jobs["is_pr"].sum()),
         "median_tests_per_job": float(jobs["n_tests"].median()),
-        "positive_durations": float((runs["duration_s"] > MIN_DURATION_S).mean()),
+        "positive_durations": positive_durations,
+        "runs_above_floor": float((runs["duration_s"] > MIN_DURATION_S).mean()),
         "duration_spread": float(p90 / p10) if p10 > 0 else float("inf"),
         "commit_date_order": date_order,
     }
@@ -86,12 +94,15 @@ def gate1_checks(metrics: dict[str, float]) -> dict[str, bool]:
     out = {}
     for key, (op, bar) in GATE1.items():
         v = metrics[key]
-        out[key] = bool(v >= bar) if op == ">=" else bool(v > bar)
+        out[key] = bool(v >= bar) if op == ">=" else bool(v > bar) if op == ">" else bool(v <= bar)
     return out
 
 
 def _fmt(key: str, v: float) -> str:
-    if key in {"failing_jobs", "failing_offenders", "pr_jobs", "raw_jobs", "jobs", "builds"}:
+    if key in {"failing_jobs", "failing_offenders", "pr_jobs", "raw_jobs", "jobs", "builds"} | {
+        "split_builds",
+        "merged_builds",
+    }:
         return f"{int(v):,}"
     if key in {"median_tests_per_job"}:
         return f"{v:g}"
@@ -108,7 +119,7 @@ def render_markdown(results: dict[str, dict[str, float]], notes: Sequence[str] =
     sep = "| --- | --- | " + " | ".join("---" for _ in projects) + " |"
     lines = ["# Phase 1 join report", "", "## Gate 1", "", head, sep]
     for key, (op, bar) in GATE1.items():
-        bar_s = f"{op} {bar:g}" if bar >= 1 else f"{op} {bar:.0%}"
+        bar_s = f"{op} {bar:g}" if bar >= 1 or bar == 0 else f"{op} {bar:.0%}"
         cells = [f"{_fmt(key, results[p][key])} {'pass' if checks[p][key] else '**FAIL**'}" for p in projects]
         lines.append(f"| {LABELS[key]} | {bar_s} | " + " | ".join(cells) + " |")
     verdict = ["**pass**" if all(checks[p].values()) else "**fail**" for p in projects]
@@ -127,6 +138,8 @@ def render_markdown(results: dict[str, dict[str, float]], notes: Sequence[str] =
         "builds": "builds (inferred)",
         "jobs_per_build": "jobs per build",
         "build_agreement": "inferred builds matching Travis build ids",
+        "merged_builds": "Travis builds merged (same commits, moments apart; harmless)",
+        "runs_above_floor": "test runs above the 0.01 s floor",
         "failing_offenders": "failing jobs that are offenders",
         "pr_jobs": "pull-request jobs",
     }

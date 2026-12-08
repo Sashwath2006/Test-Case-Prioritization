@@ -23,7 +23,7 @@ MIN_SPREAD = 5.0
 def survey_project(name: str, folder: Path, raw: Path) -> dict:
     df = read_test_csv(folder / f"{folder.name}.csv")
     df["is_fail"] = (df["failures"] + df["errors"]) > 0
-    per_job = df.groupby("job_id").agg(n_tests=("test", "size"), failed=("is_fail", "any"))
+    per_job = df.groupby("job_id").agg(n_tests=("test", "nunique"), failed=("is_fail", "any"))
     per_test = df.groupby("test")["duration"].mean()
     p10, p90 = per_test.quantile(0.1), per_test.quantile(0.9)
     spread = float(p90 / p10) if p10 > 0 else float("inf")
