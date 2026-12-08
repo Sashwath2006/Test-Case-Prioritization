@@ -67,7 +67,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
 
 ## Status on 8 Dec 2026
 
-Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 started the same day: the harness, the baselines, the baseline part of E1 (`results/e1_baselines.md`) and the history features for P with the leakage test are done; the failure model and Gate 2 are next. The schedule was rebuilt on 8 Dec (PLAN.md).
+Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 is done too, a week early: harness, baselines, history features with the leakage test, the XGBoost failure model and E1. Gate 2 passed on 8 Dec (`results/e1_baselines.md`). Phase 3 (R, C, fusion, E2) is next. The schedule was rebuilt on 8 Dec (PLAN.md).
 
 Done:
 
@@ -82,6 +82,7 @@ Done:
 - 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
 - 8 Dec: `core/eval/harness.py` (temporal replay over builds, splits, `summarize`), `core/eval/baselines.py` (original, random, shortest-first, recently-failed, fixed published orders), `metrics.optimal_order`, `ingest/rtptorrent.read_published_orders`, and `experiments/e1_baselines.py` with `configs/experiments/e1.yaml`. On the test window, recently-failed is by far the strongest baseline (APFD 92.8% okhttp, 92.5% cloudify, 78.3% titan; optimal 97–99%).
 - 8 Dec: `core/signals/history.py` (`TestHistory`, `history_features`: 15 features, one implementation for training tables and live ranking) with `tests/test_history.py` and `tests/test_no_leakage.py`. About 2–3 s for all of okhttp's 236k runs. On their own, the smoothed-failure and time-since-failure features separate failing runs well (ROC AUC 0.93–0.96 on okhttp and cloudify, 0.86 on titan, all runs pooled).
+- 8 Dec: `core/models/failure_model.py` (XGBoost on the 15 history features, refit every 50 jobs on all history so far, `scale_pos_weight`; recently-failed score until the first fit) and `core/eval/stats.py` (Wilcoxon, A12). Gate 2 passed: P-only APFD 93.2 / 94.5 / 78.5% against random's 50.0 / 49.1 / 52.0%. Finding: P-only only matches recently-failed (means 0.2–2 points higher on the test window, but more jobs lost than won; on titan's validation window 73.4 vs 80.5). Recently-failed is a hard baseline, as LRTS (Cheng et al. 2024) also found.
 
 Not done:
 
@@ -90,7 +91,7 @@ Not done:
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 83 tests, all passing on 8 Dec in copies with Python 3.13 / pandas 3.0.5 and with Python 3.11 and the pinned pandas 2.2.3, numpy 1.26.4 and pyarrow 17.0.0; E1 gives byte-identical results under both. The first 35 also passed on the Mac itself. `make lint` is clean.
+Tests: 97 tests, all passing on 8 Dec in copies with Python 3.13 / pandas 3.0.5 and with Python 3.11 and the pinned versions, and the 83 before the failure model also on the Mac. Before the model was added, E1 matched byte for byte between the copies and the Mac; XGBoost fits may differ in the last digits across machines, so the Mac's run is the one committed. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
@@ -105,6 +106,7 @@ Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A histo
 - **8 Dec 2026, architecture (ARCHITECTURE.md).** Unit of a test = test file (class in Java); Parquet store for the thesis, SQLite for the product; XGBoost for the thesis, scikit-learn HistGradientBoosting as the product default; test identity = repo-relative test file path; default product mode `order`; rename `tcp` before v0.1; layers `core` / `ingest` / `integrations`.
 - **8 Dec 2026, product (PRODUCT.md).** After the thesis, release as an open-source CLI and Python library delivered through a GitHub Action and test-runner plugins (pytest first; Jest and JUnit 5 next; an MCP/agent tool), not as SaaS. v0.1 planned for January–February 2027.
 - **8 Dec 2026, evaluation harness.** Rankers see only pre-run columns (no verdicts, durations of the current run or offender flag) and observe a build only after all its jobs are scored, so the leakage rule holds by construction. The ceiling is computed, not read from `baseline/`. The paper's Table 3 figures do not reproduce on v1.0, so the 29 Oct reason for v1.0 no longer holds as stated; the harness is checked against the published v1.0 orders instead (AGENTS.md). Split rule (Sashwath): the 60/10/30 cuts are counted in eligible failing jobs, because failures cluster early and counting builds left 31 test jobs on cloudify.
+- **8 Dec 2026, Gate 2.** Passed. P-only is level with recently-failed rather than better; logged as a finding, not tuned away on the test window. Any model changes (training window, class weighting) are tried on the validation window only.
 - **8 Dec 2026, repository.** Apache-2.0 licence. Personal notes live in the git-ignored `notes/` folder; public docs keep no schedule or personal details.
 
 ## Ideas considered on 8 Dec (not in scope)

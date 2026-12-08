@@ -1,9 +1,10 @@
-"""E1 (Phase 2): baseline rankers on the test window -> results/e1_baselines.{md,csv}.
+"""E1 (Phase 2): baselines and the P-only failure model on the test window -> results/e1_baselines.{md,csv}.
 
 Rankers: CI order, random (mean of N seeds), shortest-first, recently-failed, the orders RTPTorrent
-publishes (recently-failed, matrix-naive, matrix-conditional-prob) and the optimal ceiling.
-Also writes a sanity check of the harness against the published orders and the MSR 2020 paper, and the
-per-job rows for later statistics to data/interim/e1_per_job.parquet.
+publishes (recently-failed, matrix-naive, matrix-conditional-prob), P-only (XGBoost on the history
+features) and the optimal ceiling. Also writes the Gate 2 check (P-only against random and against
+recently-failed: Wilcoxon signed-rank and A12 on APFD), a sanity check of the harness against the
+published orders and the MSR 2020 paper, and the per-job rows to data/interim/e1_per_job.parquet.
 
 Usage:
   python experiments/e1_baselines.py                        # settings from configs/experiments/e1.yaml
@@ -29,6 +30,8 @@ from tcp.core.eval.baselines import (  # noqa: E402
     ShortestFirst,
 )
 from tcp.core.eval.harness import RESULT_ID_COLUMNS, replay, replay_optimal, summarize  # noqa: E402
+from tcp.core.eval.stats import compare  # noqa: E402
+from tcp.core.models.failure_model import FailureModel  # noqa: E402
 from tcp.ingest.rtptorrent import project_folder, read_published_orders  # noqa: E402
 
 SHOWN = {"apfd": "APFD %", "apfdc": "APFDc %", "ttff_s": "TTFF s", "recall_at_25": "found in 25% time %"}
@@ -52,8 +55,34 @@ def run_project(jobs, runs, folder, cfg, split_by) -> pd.DataFrame:
     for strategy in cfg["published"]:
         ranker = FixedOrder(f"published {strategy}", read_published_orders(folder, strategy))
         parts.append(replay(ranker, jobs, runs, **kw))
+    parts.append(replay(FailureModel(**cfg["failure_model"]), jobs, runs, **kw))
     parts.append(replay_optimal(jobs, runs, **kw))
     return pd.concat(parts, ignore_index=True)
+
+
+def gate2(per_job: pd.DataFrame, projects: list[str]) -> pd.DataFrame:
+    """P-only against random and against recently-failed, on the APFD of the same jobs."""
+    rows = []
+    for p in projects:
+        apfd = per_job[per_job["project"] == p].pivot(index="job_id", columns="ranker", values="apfd")
+        vs_random = compare(apfd["p_only"], apfd["random"])
+        vs_rf = compare(apfd["p_only"], apfd["recently_failed"])
+        rows.append(
+            {
+                "project": p,
+                "jobs": vs_random["jobs"],
+                "P-only APFD %": round(100 * vs_random["mean_a"], 1),
+                "random APFD %": round(100 * vs_random["mean_b"], 1),
+                "p vs random": f"{vs_random['p']:.1e}",
+                "A12 vs random": f"{vs_random['a12']:.2f} ({vs_random['magnitude']})",
+                "recently-failed APFD %": round(100 * vs_rf["mean_b"], 1),
+                "wins / losses vs recently-failed": f"{vs_rf['wins']} / {vs_rf['losses']}",
+                "p vs recently-failed": f"{vs_rf['p']:.2g}",
+                "A12 vs recently-failed": f"{vs_rf['a12']:.2f} ({vs_rf['magnitude']})",
+                "Gate 2": "pass" if vs_random["mean_diff"] > 0 and vs_random["p"] < 0.05 else "FAIL",
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def same(a: pd.Series, b: pd.Series) -> float:
@@ -100,7 +129,9 @@ def markdown_table(df: pd.DataFrame) -> str:
     return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rows])
 
 
-def render_markdown(summary: pd.DataFrame, checks: pd.DataFrame, cfg: dict, split_by: str) -> str:
+def render_markdown(
+    summary: pd.DataFrame, gate: pd.DataFrame, checks: pd.DataFrame, cfg: dict, split_by: str
+) -> str:
     lines = [
         "# E1: baselines",
         "",
@@ -108,6 +139,14 @@ def render_markdown(summary: pd.DataFrame, checks: pd.DataFrame, cfg: dict, spli
         f"**{cfg['split']}** window, 60/10/30 cuts counted in **{split_by}**; jobs with a failing test "
         f"and at least {cfg['min_tests']} tests. Random is the mean of {cfg['random_seeds']} seeds. "
         "Means over jobs; the offenders subset is in the CSV.",
+        "",
+        "## Gate 2: P-only against random (and recently-failed)",
+        "",
+        markdown_table(gate.set_index("project").T),
+        "",
+        "Pass: P-only has the higher mean APFD and a two-sided Wilcoxon signed-rank p below 0.05 over the "
+        "same jobs. A12 is the chance that P-only scores higher on a job (0.5: no difference). Jobs where "
+        "both score the same are left out of the test.",
         "",
     ]
     failing = summary[summary["subset"] == "failing"]
@@ -156,8 +195,11 @@ def main() -> None:
 
     per_job = pd.concat(per_job, ignore_index=True)
     summary = summarize(per_job, by=("project", "ranker"))
+    projects = args.projects or cfg["projects"]
+    gate = gate2(per_job, [p for p in cfg["gate_projects"] if p in projects])
+    print(gate[["project", "Gate 2"]].to_string(index=False))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(render_markdown(summary, pd.DataFrame(checks), cfg, split_by))
+    args.out.write_text(render_markdown(summary, gate, pd.DataFrame(checks), cfg, split_by))
     summary.assign(split_by=split_by).to_csv(args.out.with_suffix(".csv"), index=False, float_format="%.4f")
     args.per_job.parent.mkdir(parents=True, exist_ok=True)
     per_job.assign(split_by=split_by).to_parquet(args.per_job, index=False)

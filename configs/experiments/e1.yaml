@@ -1,5 +1,7 @@
-# E1 (Phase 2): baselines on the test window. Run: python experiments/e1_baselines.py
+# E1 (Phase 2): baselines and the P-only failure model on the test window.
+# Run: make experiments (or python experiments/e1_baselines.py)
 projects: [okhttp, cloudify, titan, HikariCP]   # HikariCP is the dev project: reported, not a results project
+gate_projects: [okhttp, cloudify, titan]        # Gate 2: P-only beats random on APFD on each (p < 0.05)
 split: test
 # How the 60/10/30 cuts are counted, always between whole builds in time order:
 #   eligible  each part holds 60/10/30% of the eligible failing jobs (decided 8 Dec, docs/PLAN.md)
@@ -8,6 +10,9 @@ split_by: eligible
 min_tests: 6
 random_seeds: 10
 recently_failed_alpha: 0.8
+failure_model:          # core/models/failure_model.py; XGBoost settings in DEFAULT_PARAMS there
+  retrain_every: 50     # jobs between refits
+  min_failures: 10      # failing runs needed before the first fit (recently-failed until then)
 # orders RTPTorrent publishes in baseline/ and E1 scores as extra baselines
 published: [recently-failed, matrix-naive, matrix-conditional-prob]
 # Mean APFD (%) in the MSR 2020 paper's Table 3: CI order and its "prioritized" schedule.

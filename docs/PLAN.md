@@ -48,10 +48,10 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 - [x] Harness check (8 Dec, `results/e1_baselines.md`): CI order and optimal order match the published `untreated` and `optimal-failure` orders on every failing job; our recently-failed ranker lands within 2 points of the published orders. The paper's Table 3 figures do not reproduce on v1.0 (okhttp 91.7% vs 79.5%), so they are no longer a target (AGENTS.md).
 - [x] Split rule (Sashwath, 8 Dec): the 60/10/30 cuts are counted in eligible failing jobs, not builds, because failures cluster early. Test windows: 215 / 149 / 76 jobs (okhttp / cloudify / titan), validation 72 / 49 / 24; counting builds gave only 69 / 31 / 36 and 80 / 18 / 14. Whole builds and time order as before.
 - [x] `core/signals/history.py` + `tests/test_no_leakage.py` (8 Dec): 15 per-test history features from earlier builds only (counts, rate, recency, streak, last 5/10 runs, flips, fast and slow smoothed failure). The leakage test flips or removes every later build and checks the features do not move; the fast smoothed feature equals the recently-failed baseline's score
-- [ ] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight`
-- [ ] E1 → `results/e1_baselines.csv`: baseline rows done (8 Dec, `experiments/e1_baselines.py`); the P-only model row comes with `failure_model.py`
+- [x] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight` (8 Dec). Before the first fit (10 failing runs) it ranks by the recently-failed score. `core/eval/stats.py` (Wilcoxon signed-rank, A12) came forward from Phase 3 for the Gate 2 check
+- [x] E1 → `results/e1_baselines.csv` and `.md` (8 Dec, `experiments/e1_baselines.py`, about 4 minutes)
 
-**Gate 2:** P-only XGBoost beats random on APFD on all 3 projects.
+**Gate 2:** P-only XGBoost beats random on APFD on all 3 projects. **Passed 8 Dec:** APFD 93.2 / 94.5 / 78.5% against random's 50.0 / 49.1 / 52.0% (Wilcoxon p ≤ 7e-11, A12 0.86–0.98). Against recently-failed P-only is level, not better: mean APFD 93.2 vs 92.8, 94.5 vs 92.5, 78.5 vs 78.3, but it loses more jobs than it wins (okhttp 22 / 56, p = 0.005) and trails on titan's validation window (73.4 vs 80.5). Whether R and C lift it above recently-failed is the question E2 answers.
 
 ### Phase 3: Core method (Wed 16 – Fri 18 Dec)
 
