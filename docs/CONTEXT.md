@@ -67,7 +67,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
 
 ## Status on 8 Dec 2026
 
-Phase 1 is in progress. The schedule was rebuilt on 8 Dec (PLAN.md).
+Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 (harness, baselines, failure model) is next. The schedule was rebuilt on 8 Dec (PLAN.md).
 
 Done:
 
@@ -83,7 +83,6 @@ Done:
 
 Not done:
 
-- Running `scripts/build_data.py` and `scripts/join_report.py` on the real data, the survey, and confirming the projects from the join report (Gate 1).
 - Everything in Phases 2–4. Those modules exist only as placeholder files.
 - No report chapters in `report/`. Check whether any were written elsewhere.
 

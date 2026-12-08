@@ -30,9 +30,11 @@ Tick tasks (`[x]`) as they are committed. Paths are relative to `src/tcp/`.
 - [x] Download v1.0 (MD5 and zip checked) and unpack the parts we use with `scripts/extract_rtptorrent.py` (8 Dec)
 - [x] Adapter and schema for the real archive: `build_id` / `build_seq` (inferred builds), `commit_shas` with the union of changed files from `-patches.csv`, head commit from Git, `is_offender` / `is_pr`; `git_diffs.check_repo` (8 Dec)
 - [x] `scripts/build_data.py` → `data/processed/<project>/{jobs,test_runs}.parquet`; `scripts/join_report.py` → `results/phase1_join_report.md` (Gate 1 table, build-inference check, commit-date order on 50 sampled jobs); tested end to end on a tiny project (8 Dec)
-- [ ] Run `scripts/build_data.py` and `scripts/join_report.py` on the real data; commit `results/phase1_join_report.md`
-- [ ] `make survey` → `results/phase1_survey.csv` (all projects except SonarQube)
-- [ ] Confirm the projects from the join report: okhttp, cloudify, titan (HikariCP for development)
+- [x] Run `scripts/build_data.py` and `scripts/join_report.py` on the real data; commit `results/phase1_join_report.md` (8 Dec)
+- [x] `make survey` → `results/phase1_survey.csv` (all projects except SonarQube) (8 Dec)
+- [x] Confirm the projects from the join report: okhttp, cloudify, titan (HikariCP for development) (8 Dec)
+
+**Gate 1 passed on Tue 8 Dec** for okhttp, cloudify and titan (`results/phase1_join_report.md`); HikariCP fails only the test-class bar and stays the development project.
 
 **Gate 1** (per project, on jobs that have a commit): commits found in repo ≥ 95% · jobs with changed files ≥ 70% · failing jobs ≥ 100 · median test classes per job ≥ 20 · durations above the 0.01 s floor ≥ 80% · duration spread p90/p10 > 5× · `seq` unique and ≥ 90% of sampled jobs in commit-date order · no Travis build split by the build inference. Also reported: build agreement and merged builds.
 Fallbacks: missing commits → `git fetch --all` + `refs/pull/*`, else swap project · few diffs → `--unshallow`, root commits vs empty tree · few failures → swap in titan · slow ingest → one `git log --numstat --format=%H` pass per repo.
