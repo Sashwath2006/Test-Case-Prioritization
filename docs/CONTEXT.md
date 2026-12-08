@@ -67,7 +67,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
 
 ## Status on 8 Dec 2026
 
-Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 (harness, baselines, failure model) is next. The schedule was rebuilt on 8 Dec (PLAN.md).
+Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 started the same day: the harness, the baselines and the baseline part of E1 are done (`results/e1_baselines.md`); history features, the failure model and Gate 2 are next. The schedule was rebuilt on 8 Dec (PLAN.md).
 
 Done:
 
@@ -80,15 +80,16 @@ Done:
 - 8 Dec: dataset downloaded (MD5 and zip checked) and the needed parts unpacked (`scripts/extract_rtptorrent.py`). Adapter and schema reworked for the real archive (inferred builds with `build_id` / `build_seq`, `commit_shas` with the union of changed files, head commit from Git, `is_offender` / `is_pr`), `git_diffs.check_repo`, and the Phase 1 scripts `build_data.py` and `join_report.py`, tested end to end on a tiny project.
 - 8 Dec: `core/eval/metrics.py` (APFD, APFDc, TTFF, budget recall) with two hand-worked examples in `tests/test_metrics.py`; built ahead of Phase 2 because it needs no data.
 - 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
+- 8 Dec: `core/eval/harness.py` (temporal replay over builds, splits, `summarize`), `core/eval/baselines.py` (original, random, shortest-first, recently-failed, fixed published orders), `metrics.optimal_order`, `ingest/rtptorrent.read_published_orders`, and `experiments/e1_baselines.py` with `configs/experiments/e1.yaml`. On the test window, recently-failed is by far the strongest baseline (APFD 82–87% on the three results projects; optimal 98–99%).
 
 Not done:
 
-- Everything in Phases 2–4. Those modules exist only as placeholder files.
+- The rest of Phases 2–4. Those modules exist only as placeholder files.
 - No report chapters in `report/`. Check whether any were written elsewhere.
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 50 tests, all passing on 8 Dec in a copy with Python 3.13 and pandas 3.0.5; the first 35 also passed on the Mac with the pinned versions (Python 3.11, pandas 2.2.3). `make lint` is clean.
+Tests: 71 tests, all passing on 8 Dec in copies with Python 3.13 / pandas 3.0.5 and with Python 3.11 and the pinned pandas 2.2.3, numpy 1.26.4 and pyarrow 17.0.0; E1 gives byte-identical results under both. The first 35 also passed on the Mac itself. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
@@ -102,6 +103,7 @@ Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A histo
 - **8 Dec 2026, scope ("option C").** R is language-neutral (co-change and BM25, plus co-failure; name rules optional). The cost work shrinks to a cost report (E7: fail-fast savings, money and CO₂, net of overhead). Safe selection with ACI (E7a) and exploration (E7b), agreed earlier the same day, move to stretch and to product v0.3.
 - **8 Dec 2026, architecture (ARCHITECTURE.md).** Unit of a test = test file (class in Java); Parquet store for the thesis, SQLite for the product; XGBoost for the thesis, scikit-learn HistGradientBoosting as the product default; test identity = repo-relative test file path; default product mode `order`; rename `tcp` before v0.1; layers `core` / `ingest` / `integrations`.
 - **8 Dec 2026, product (PRODUCT.md).** After the thesis, release as an open-source CLI and Python library delivered through a GitHub Action and test-runner plugins (pytest first; Jest and JUnit 5 next; an MCP/agent tool), not as SaaS. v0.1 planned for January–February 2027.
+- **8 Dec 2026, evaluation harness.** Rankers see only pre-run columns (no verdicts, durations of the current run or offender flag) and observe a build only after all its jobs are scored, so the leakage rule holds by construction. The ceiling is computed, not read from `baseline/`. The paper's Table 3 figures do not reproduce on v1.0, so the 29 Oct reason for v1.0 no longer holds as stated; the harness is checked against the published v1.0 orders instead (AGENTS.md). Open: how to count the 60/10/30 cuts (PLAN.md, Phase 2).
 - **8 Dec 2026, repository.** Apache-2.0 licence. Personal notes live in the git-ignored `notes/` folder; public docs keep no schedule or personal details.
 
 ## Ideas considered on 8 Dec (not in scope)
@@ -121,6 +123,7 @@ Related work gathered on 8 Dec: Peng, Shi & Zhang, ISSTA 2020 (IR-based TCP on r
 ## Open questions
 
 1. The product's new name (decide before v0.1, after checking PyPI, npm and GitHub).
+2. Count the 60/10/30 cuts in builds or in eligible failing jobs (PLAN.md, Phase 2). Failures cluster early, so counting builds leaves 31 test jobs on cloudify.
 
 ## Starting a session
 

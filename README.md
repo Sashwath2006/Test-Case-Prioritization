@@ -52,7 +52,7 @@ Later releases add **safe test selection**: skipping low-risk tests while adapti
 
 ## Evaluation
 
-All experiments use a **temporal split**: jobs are ordered by `seq`, the first 60% are used for training, the next 10% for validation and the last 30% for testing. Nothing is shuffled, and a feature for a job uses only earlier jobs. A unit test enforces this.
+All experiments use a **temporal split**: jobs are grouped into builds and kept in time order; the first 60% go to training, the next 10% to validation and the last 30% to testing, cutting only between builds. Nothing is shuffled. The replay harness shows a ranker only what is known before the tests run, and lets it learn from a build only after the build is scored, so no job learns from its own outcome or a sibling job's.
 
 **Metrics**
 
@@ -63,7 +63,7 @@ All experiments use a **temporal split**: jobs are ordered by `seq`, the first 6
 - **Selection metrics:** CI time saved, failing jobs still detected, failures missed
 - **Statistics:** Wilcoxon signed-rank test across jobs, with Vargha-Delaney A12 effect size
 
-**Baselines:** original order, random (mean of 10 seeds), shortest-first, recently-failed.
+**Baselines:** original order, random (mean of 10 seeds), shortest-first, recently-failed, the matrix-naive and matrix-conditional-prob orders RTPTorrent publishes, and the optimal order as a ceiling.
 
 **Experiments**
 

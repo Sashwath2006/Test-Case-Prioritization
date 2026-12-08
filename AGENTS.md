@@ -37,8 +37,10 @@ Checked against the v1.0 files on 8 Dec 2026.
 - Verdict: failed = `failures + errors > 0`; skipped = `skipped >= count`. Durations: clamp negatives to 0, floor at 0.01 s; 4–9% of rows are 0.0 s.
 - No timestamps in the CSVs: `seq` = rank of `job_id`, `build_seq` = rank of the build; the join report checks a sample against commit dates.
 - `-offenders.csv` lists jobs that broke a run of green builds (new regressions); `-pr.csv` lists pull-request jobs. Both become flags on `jobs`.
-- `baseline/<project>@<strategy>.csv` holds the published orders (untreated, recently-failed with alpha 0.8, random, optimal-failure, optimal-failure-duration, matrix-naive, matrix-conditional-prob) for exactly the failing jobs that have commits. Use them to check our metrics and harness, as two extra literature baselines (the matrix strategies), and as the optimal ceiling.
-- Sanity check for the harness: the paper's "recently failed" baseline gives APFD 69.0% on HikariCP, 79.5% on okhttp, 91.2% on cloudify and 75.0% on titan (paper Table 3).
+- `baseline/<project>@<strategy>.csv` holds the published orders (untreated, recently-failed with alpha 0.8, random, optimal-failure, optimal-failure-duration, matrix-naive, matrix-conditional-prob) for exactly the failing jobs that have commits; `index` is the position in the order. Use them to check metrics and harness and as two extra literature baselines (the matrix strategies). The ceiling comes from the harness (`optimal_order`).
+- The published recently-failed orders use **only failing jobs** as history (and, per the paper, skip builds still running). Our `RecentlyFailed` uses every earlier build, which is what a real CI would have.
+- Harness check (`results/e1_baselines.md`, 8 Dec): our CI order and optimal order give the same APFD as the published `untreated` and `optimal-failure` orders on every failing job; our recently-failed ranker, given the published history rule, matches the published APFD on 81–93% of jobs. The paper's Table 3 figures do **not** reproduce on v1.0 (published recently-failed orders: okhttp 91.7% vs the paper's 79.5%, cloudify 91.8 vs 91.2, titan 78.5 vs 75.0, HikariCP 71.0 vs 69.0; CI order 2–4 points off). Don't chase the paper's numbers.
+- Failures cluster early in each project's history. Counting the 60/10/30 cuts in builds leaves 69 (okhttp), 31 (cloudify) and 36 (titan) eligible jobs in the test window; counting them in eligible jobs gives 215, 149 and 76 (`split_by` in `configs/experiments/e1.yaml`).
 
 If the real files contradict any of this, stop and tell Sashwath; then update this section and `docs/PLAN.md`.
 
@@ -50,7 +52,7 @@ If the real files contradict any of this, stop and tell Sashwath; then update th
 | **1.0** | **3712290** | `rtp-torrent-v1.zip`, 4.1 GB | `bdcc1b88b1074fd14504d4776aada87f` | **The version the MSR 2020 paper cites** (published 25 May 2020; the record links the paper's DOI 10.1145/3379597.3387458) |
 | 1.1 | 4046180 | | | Newest; file endpoint returned 0 bytes |
 
-Use **v1.0** if its download works: it is the version to cite (DOI 10.5281/zenodo.3712290), and the paper's APFD figures are the reference for the sanity check. Fall back to v0.9 only if v1.0 cannot be downloaded, and then report the version used and compare APFD within a few points rather than exactly. Whichever is used, record it in `configs/projects.yaml` as `dataset_version`.
+Use **v1.0** if its download works: it is the version to cite (DOI 10.5281/zenodo.3712290). The paper's APFD figures were meant as the sanity-check reference, but on 8 Dec they turned out not to reproduce on v1.0, so the harness is checked against the published `baseline/` orders instead (see above). Fall back to v0.9 only if v1.0 cannot be downloaded, and then report the version used and compare APFD within a few points rather than exactly. Whichever is used, record it in `configs/projects.yaml` as `dataset_version`.
 
 ## Tools
 

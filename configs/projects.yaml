@@ -1,8 +1,9 @@
 # Provisional picks. Confirm after `make survey`.
 dataset: rtptorrent
-# v1.0 is the release the MSR 2020 paper cites, so the paper's APFD figures are
-# a valid sanity check against it (AGENTS.md "Dataset version"). v1.1's Zenodo
-# file endpoint returns 0 bytes; v0.9 (record 3610999) is the fallback only.
+# v1.0 is the release the MSR 2020 paper cites. Its Table 3 APFD figures do not
+# reproduce on v1.0; the harness is checked against the published baseline/
+# orders instead (AGENTS.md). v1.1's Zenodo file endpoint returns 0 bytes;
+# v0.9 (record 3610999) is the fallback only.
 dataset_version: "1.0"
 dataset_doi: 10.5281/zenodo.3712290
 dataset_zenodo_record: 3712290
@@ -18,7 +19,7 @@ projects:            # updated 8 Dec 2026 from the real files (docs/CONTEXT.md, 
   backups: []
   # dropped: DSpace (~24 failing), sling (repo unavailable),
   # jcabi-github (many missing commits/files) - per Chojnacki & Madeyski 2026
-split:            # temporal, by job order (seq)
+split:            # temporal, whole builds in build_seq order (cut rule: split_by in configs/experiments/e1.yaml)
   train: 0.6
   validation: 0.1
   test: 0.3

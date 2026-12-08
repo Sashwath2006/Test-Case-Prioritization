@@ -1,0 +1,19 @@
+# E1 (Phase 2): baselines on the test window. Run: python experiments/e1_baselines.py
+projects: [okhttp, cloudify, titan, HikariCP]   # HikariCP is the dev project: reported, not a results project
+split: test
+# How the 60/10/30 cuts are counted, always between whole builds in time order:
+#   builds    each part holds 60/10/30% of the builds (docs/PLAN.md as written on 8 Dec)
+#   eligible  each part holds 60/10/30% of the eligible failing jobs (proposed, see docs/PLAN.md)
+split_by: builds
+min_tests: 6
+random_seeds: 10
+recently_failed_alpha: 0.8
+# orders RTPTorrent publishes in baseline/ and E1 scores as extra baselines
+published: [recently-failed, matrix-naive, matrix-conditional-prob]
+# Mean APFD (%) in the MSR 2020 paper's Table 3: CI order and its "prioritized" schedule.
+# Reported next to ours in the sanity check only: they do not reproduce on v1.0 (AGENTS.md).
+paper_apfd:
+  okhttp: {original: 45.7, prioritized: 79.5}
+  cloudify: {original: 17.7, prioritized: 91.2}
+  titan: {original: 27.5, prioritized: 75.0}
+  HikariCP: {original: 58.5, prioritized: 69.0}
