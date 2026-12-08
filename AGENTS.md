@@ -17,23 +17,28 @@ A task is done only when its test passes and is committed. A phase is done only 
 
 ## Rules that protect the results
 
-- **Temporal order everywhere.** Jobs are ordered by `seq`. A feature for job `k` may use only jobs with `seq < k`. Splits are 60/10/30 by `seq`, never shuffled. `tests/test_no_leakage.py` enforces this once features exist; extend it with every new feature.
+- **Temporal order everywhere, counted in builds.** Jobs of one build run at the same time, so a feature for a job in build `b` may use only jobs with `build_seq < b` (never its sibling jobs). Splits are 60/10/30 by `build_seq`, whole builds only, never shuffled. `tests/test_no_leakage.py` enforces this once features exist; extend it with every new feature.
 - **Layers point one way.** `src/tcp/core/` (signals, models, fusion, policy, explain, eval) imports nothing from `tcp.ingest` or `tcp.integrations`; `ingest` may import `core`; `integrations` may import both. `tests/test_layers.py` enforces this. Dataset-specific code (RTPTorrent) lives in `ingest/` and `experiments/`, never in `core/`.
 - **Common schema is the contract.** `src/tcp/core/schema.py` defines `jobs` and `test_runs`. Every adapter writes exactly those columns; everything downstream reads only them. Changing it means changing `schema.py`, `tests/test_schema.py` and `docs/PLAN.md` together, with Sashwath's agreement.
 - **Signals stay separate.** P, R and C each have their own module and can be switched off independently. This separation is the project's contribution (it makes the ablation possible), so keep it even where merging would be shorter.
 - **Every reported number comes from a script.** Experiments read a YAML in `configs/experiments/` and write a CSV to `results/`. Report tables and figures are built from those CSVs.
 - **Tune only on validation.** α, β, γ and any hyperparameters are chosen on the validation window; the test window is touched once per experiment.
-- **The cost report waits for Gate 3.** E7 (fail-fast savings, money and CO₂ conversion, overhead timing) starts only after Gate 3 passes and Sashwath says go. Safe selection with ACI (E7a) and exploration (E7b) are stretch: only if ahead after Gate 4. The learned ranker (E3), cold-start study (E5), GitHub Action, pytest plugin demo and third project were cut in the 8 Dec re-plan (see `docs/CONTEXT.md`).
+- **The cost report waits for Gate 3.** E7 (fail-fast savings, money and CO₂ conversion, overhead timing) starts only after Gate 3 passes and Sashwath says go. Safe selection with ACI (E7a) and exploration (E7b) are stretch: only if ahead after Gate 4. The learned ranker (E3), cold-start study (E5), GitHub Action and pytest plugin demo were cut in the 8 Dec re-plan; the third results project came back once the real data showed HikariCP qualifies (see `docs/CONTEXT.md`).
 - **R stays language-neutral.** Relevance is built from co-change, BM25 and co-failure; Java name rules are only an optional extra, so the same code works on any repository later.
 
-## RTPTorrent facts (from the dataset paper)
+## RTPTorrent facts
 
-- A "test" is a **test class**; method-level results are not logged.
-- The unit of ranking and evaluation is the **job** (one build can have several jobs).
-- Verdict: failed = `failures + errors > 0`; skipped = `skipped >= count`.
-- Durations: clamp negatives to 0, floor at 0.01 s. About 9% are 0.0 s.
-- No timestamps in the CSVs: `seq` = rank of `job_id`; check against commit dates.
-- Sanity check for the harness: the paper's "recently failed" baseline (priority = 0.8 × failed now + 0.2 × previous) gives APFD 69.0% on HikariCP, 79.5% on okhttp, 91.2% on cloudify and 75.0% on titan (paper Table 3).
+Checked against the v1.0 files on 8 Dec 2026.
+
+- **Layout.** `scripts/extract_rtptorrent.py` unpacks what we use into `data/raw/rtptorrent/`: `<user>@<project>/` (test CSV, `-patches.csv`, `-offenders.csv`, `-pr.csv`, `baseline/`), `repo/<user>@<project>/` (bare Git repositories) and the shared `tr_all_built_commits.csv`. Code names projects by their short name (`okhttp`).
+- A "test" is a **test class**; method-level results are not logged. The unit of ranking and evaluation is the **job**.
+- **Builds.** Jobs of one build run concurrently and build the same commits; Travis numbers them build id + 1, + 2, .... The archive gives build ids only for failing jobs (in `baseline/`), so `infer_builds` groups jobs whose ids are at most 10 apart and that built exactly the same commits. The join report checks the inferred builds against the real ids.
+- **Commits.** `tr_all_built_commits.csv` maps jobs to commits n:m: a push can build several commits. `changed_files` is the union of their files from `-patches.csv`; `commit_sha` is the newest of them according to Git. Jobs without any commit are dropped (about 44% of okhttp's jobs, a few percent elsewhere).
+- Verdict: failed = `failures + errors > 0`; skipped = `skipped >= count`. Durations: clamp negatives to 0, floor at 0.01 s; 4–9% of rows are 0.0 s.
+- No timestamps in the CSVs: `seq` = rank of `job_id`, `build_seq` = rank of the build; the join report checks a sample against commit dates.
+- `-offenders.csv` lists jobs that broke a run of green builds (new regressions); `-pr.csv` lists pull-request jobs. Both become flags on `jobs`.
+- `baseline/<project>@<strategy>.csv` holds the published orders (untreated, recently-failed with alpha 0.8, random, optimal-failure, optimal-failure-duration, matrix-naive, matrix-conditional-prob) for exactly the failing jobs that have commits. Use them to check our metrics and harness, as two extra literature baselines (the matrix strategies), and as the optimal ceiling.
+- Sanity check for the harness: the paper's "recently failed" baseline gives APFD 69.0% on HikariCP, 79.5% on okhttp, 91.2% on cloudify and 75.0% on titan (paper Table 3).
 
 If the real files contradict any of this, stop and tell Sashwath; then update this section and `docs/PLAN.md`.
 

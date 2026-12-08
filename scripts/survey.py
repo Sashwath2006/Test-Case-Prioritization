@@ -20,8 +20,8 @@ MIN_TESTS_PER_JOB = 20
 MIN_SPREAD = 5.0
 
 
-def survey_project(name: str, csv: Path, raw: Path) -> dict:
-    df = read_test_csv(csv)
+def survey_project(name: str, folder: Path, raw: Path) -> dict:
+    df = read_test_csv(folder / f"{folder.name}.csv")
     df["is_fail"] = (df["failures"] + df["errors"]) > 0
     per_job = df.groupby("job_id").agg(n_tests=("test", "size"), failed=("is_fail", "any"))
     per_test = df.groupby("test")["duration"].mean()
@@ -38,14 +38,14 @@ def survey_project(name: str, csv: Path, raw: Path) -> dict:
         "negative_durations": int((df["duration"] < 0).sum()),
         "mean_s_per_test": round(df["duration"].clip(lower=0).mean(), 2),
         "duration_spread_p90_p10": round(spread, 1),
-        "has_built_commits": (csv.parent / "built_commits.csv").exists(),
-        "has_repo": (raw / "repo" / name).is_dir(),
+        "has_patches": (folder / f"{folder.name}-patches.csv").exists(),
+        "has_repo": (raw / "repo" / folder.name).is_dir(),
     }
     row["meets_criteria"] = (
         row["failing_jobs"] >= MIN_FAILING_JOBS
         and row["median_tests_per_job"] >= MIN_TESTS_PER_JOB
         and row["duration_spread_p90_p10"] > MIN_SPREAD
-        and row["has_built_commits"]
+        and row["has_patches"]
         and row["has_repo"]
     )
     return row
@@ -59,11 +59,14 @@ def main() -> None:
 
     projects = find_projects(args.raw)
     if not projects:
-        sys.exit(f"No <project>/<project>.csv found under {args.raw}. Check the unpacked layout.")
+        sys.exit(
+            f"No <user>@<project>/<user>@<project>.csv found under {args.raw}. "
+            "Run scripts/extract_rtptorrent.py."
+        )
     rows = []
-    for name, csv in projects.items():
+    for name, folder in projects.items():
         try:
-            rows.append(survey_project(name, csv, args.raw))
+            rows.append(survey_project(name, folder, args.raw))
             print(f"ok    {name}")
         except Exception as e:  # keep going; report at the end
             print(f"FAIL  {name}: {e}")

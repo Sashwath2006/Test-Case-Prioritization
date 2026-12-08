@@ -96,27 +96,17 @@ make test       # run the unit tests
 
 ### Dataset
 
-The project uses **RTPTorrent v1.0** (Zenodo record 3712290, about 4.1 GB). The data is not stored in this repository.
+The project uses **RTPTorrent v1.0** (Zenodo record 3712290, 4.1 GB). The data is not stored in this repository.
 
 ```bash
-bash scripts/fetch_rtptorrent.sh   # resumable; checks the MD5 and the zip
+bash scripts/fetch_rtptorrent.sh          # download; resumable; checks the MD5 and the zip
+python scripts/extract_rtptorrent.py      # unpack the parts used (~1.1 GB) into data/raw/rtptorrent/
+python scripts/build_data.py              # build data/processed/<project>/{jobs,test_runs}.parquet
+python scripts/join_report.py             # Gate 1 checks -> results/phase1_join_report.md
+make survey                               # compare all projects -> results/phase1_survey.csv
 ```
 
-Unpack it so the layout is:
-
-```
-data/raw/rtptorrent/
-  HikariCP/HikariCP.csv
-  HikariCP/built_commits.csv
-  ...
-  repo/HikariCP/        (Git repository)
-```
-
-Then rank the projects by how suitable they are:
-
-```bash
-make survey     # writes results/phase1_survey.csv
-```
+The projects come from `configs/projects.yaml`. `build_data.py` runs `git diff --numstat` on every built commit the first time (a few minutes) and caches the result in `data/interim/`.
 
 ### Commands
 

@@ -14,7 +14,9 @@ from tcp.ingest.git_diffs import (
     build_diffs,
     check_repo,
     commit_exists,
+    commit_times,
     first_parent,
+    head_commit,
     numstat,
 )
 
@@ -145,3 +147,17 @@ def test_folder_inside_a_repo_is_not_a_repo(repo):
         check_repo(inner)
     with pytest.raises(NotARepositoryError):
         build_diffs(inner, ["deadbeef"])
+
+
+def test_head_commit_picks_the_newest_of_a_push(repo):
+    r, c = repo
+    assert head_commit(r, [c["root"], c["edit"], c["merge"]]) == c["merge"]
+    assert head_commit(r, [c["edit"]]) == c["edit"]
+
+
+def test_commit_times_for_many_shas(repo):
+    r, c = repo
+    times = commit_times(r, list(c.values()), batch=2)
+    assert set(times) == set(c.values())
+    assert all(isinstance(v, int) and v > 0 for v in times.values())
+    assert times[c["root"]] <= times[c["ren"]]

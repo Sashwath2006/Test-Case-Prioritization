@@ -8,13 +8,13 @@ Why the re-plan: work paused on Thu 29 Oct in Phase 1, and the old plan's featur
 
 ## Scope
 
-**MVP (must ship):** the pipeline on 2 RTPTorrent projects (okhttp and cloudify; HikariCP for development); 4 baselines (original order, random, shortest-first, recently-failed); P + R + C with formula fusion, where R is language-neutral (co-change and BM25, plus co-failure); APFD, APFDc, TTFF and budget recall; experiments E1, E2, E4 and E6; per-test explanations in `tcp rank --build <id>`, which is the demo.
+**MVP (must ship):** the pipeline on 3 RTPTorrent projects (okhttp, cloudify and HikariCP; titan as backup); 4 baselines (original order, random, shortest-first, recently-failed), plus the dataset's published matrix-naive and matrix-conditional-prob orders and the optimal order as a ceiling; P + R + C with formula fusion, where R is language-neutral (co-change and BM25, plus co-failure); APFD, APFDc, TTFF and budget recall; experiments E1, E2, E4 and E6; per-test explanations in `tcp rank --build <id>`, which is the demo.
 
 **Cost report (after Gate 3 only):** E7: fail-fast savings; cost in runner-minutes, money and CO₂; net saving after the ranker's own overhead.
 
 **Stretch (only if ahead after Gate 4; otherwise product v0.3 and report Ch 6):** E7a safe test selection with an adaptive conformal threshold; E7b exploration for skipped tests. Spec below.
 
-**Cut on 8 Dec:** GitHub Action; E5 cold-start study (the cold-start fallback inside R stays); E3 learned ranker + SHAP; `ingest/junit_xml.py` and the pytest plugin demo (both move to product v0.1); the third project.
+**Cut on 8 Dec:** GitHub Action; E5 cold-start study (the cold-start fallback inside R stays); E3 learned ranker + SHAP; `ingest/junit_xml.py` and the pytest plugin demo (both move to product v0.1). The third project was cut too, then restored the same day when the real data showed HikariCP passes Gate 1.
 
 **Future work only (report Ch 6):** see "Ideas considered" in CONTEXT.md and the roadmap in PRODUCT.md.
 
@@ -25,32 +25,30 @@ Tick tasks (`[x]`) as they are committed. Paths are relative to `src/tcp/`.
 ### Phase 1: Data feasibility (finish Tue 8 – Thu 10 Dec)
 
 - [x] Repo scaffold, `core/schema.py`, `tests/test_schema.py`, `scripts/survey.py`
-- [x] `ingest/rtptorrent.py::build_tables`: both CSVs → `test_runs` + `jobs` (with `seq`)
 - [x] `ingest/git_diffs.py::numstat`: commit exists, first parent, `git diff --numstat -M`, cache to `data/interim/<project>_diffs.parquet`
 - [x] Package split into `core` / `ingest` / `integrations`; `tests/test_layers.py` guards the dependency rule (8 Dec)
-- [ ] Finish the download: `bash scripts/fetch_rtptorrent.sh` resumes from 1.36 GB of 4.14 GB and checks MD5 and `unzip -t`. Unpack to `data/raw/rtptorrent/` (only the candidate projects, if the archive layout allows, to save disk)
-- [ ] `make survey` → `results/phase1_survey.csv`
-- [ ] Confirm the projects (planned: okhttp and cloudify for results, HikariCP for development; backup: titan) → `configs/projects.yaml`
-- [ ] Write `data/processed/<project>/{jobs,test_runs}.parquet` for the chosen projects; `validate_pair` passes
-- [ ] Check `seq` vs commit dates on 50 sampled jobs
-- [ ] `scripts/join_report.py` → `results/phase1_join_report.md`
-- [ ] `make test` green in the project's `.venv` after `make setup` (the CLI entry point moved; on 8 Dec one test failed under pandas 3 with NaN vs None, see CONTEXT.md)
+- [x] Download v1.0 (MD5 and zip checked) and unpack the parts we use with `scripts/extract_rtptorrent.py` (8 Dec)
+- [x] Adapter and schema for the real archive: `build_id` / `build_seq` (inferred builds), `commit_shas` with the union of changed files from `-patches.csv`, head commit from Git, `is_offender` / `is_pr`; `git_diffs.check_repo` (8 Dec)
+- [x] `scripts/build_data.py` → `data/processed/<project>/{jobs,test_runs}.parquet`; `scripts/join_report.py` → `results/phase1_join_report.md` (Gate 1 table, build-inference check, commit-date order on 50 sampled jobs); tested end to end on a tiny project (8 Dec)
+- [ ] Run `scripts/build_data.py` and `scripts/join_report.py` on the real data; commit `results/phase1_join_report.md`
+- [ ] `make survey` → `results/phase1_survey.csv` (all projects except SonarQube)
+- [ ] Confirm the projects from the join report (planned: okhttp, cloudify, HikariCP; backup: titan)
 
-**Gate 1** (per project): commits found in repo ≥ 95% of jobs · jobs with a diff ≥ 70% · failing jobs ≥ 100 · median test cases per job ≥ 20 · durations > 0 s ≥ 80% · duration spread p90/p10 > 5× · `seq` unique and ≥ 90% in commit-date order.
+**Gate 1** (per project, on jobs that have a commit): commits found in repo ≥ 95% · jobs with changed files ≥ 70% · failing jobs ≥ 100 · median test classes per job ≥ 20 · durations above the 0.01 s floor ≥ 80% · duration spread p90/p10 > 5× · `seq` unique and ≥ 90% of sampled jobs in commit-date order. Also reported: inferred builds against Travis build ids.
 Fallbacks: missing commits → `git fetch --all` + `refs/pull/*`, else swap project · few diffs → `--unshallow`, root commits vs empty tree · few failures → swap in titan · slow ingest → one `git log --numstat --format=%H` pass per repo.
-Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repository is unavailable and jcabi-github has many missing commits or files, so neither is a backup; DSpace has too few failing jobs (about 24).
+Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repository is unavailable and jcabi-github has many missing commits or files, so neither is a backup; DSpace has too few failing jobs.
 
 ### Phase 2: Harness, baselines, failure model (Fri 11 – Tue 15 Dec)
 
 - [x] `core/eval/metrics.py`: APFD, APFDc, TTFF, recall at 10/25/50% of suite time; unit tests on 2 hand-worked examples (8 Dec)
-- [ ] `core/eval/harness.py`: 60/10/30 split by `seq`; run any ranker over the test jobs (only jobs with `has_failure`, and at least 6 test cases, as in the TCPFramework study)
-- [ ] Baselines: original order (`orig_index`), random (mean of 10 seeds), shortest-first, recently-failed (α = 0.8)
-- [ ] Recently-failed APFD within a few points of the paper (okhttp 79.5%, cloudify 91.2%, HikariCP 69.0%)
+- [ ] `core/eval/harness.py`: 60/10/30 split by `build_seq` (whole builds); run any ranker over the test jobs (only jobs with `has_failure`, and at least 6 test cases, as in the TCPFramework study); report on all failing jobs and on the offenders subset
+- [ ] Baselines: original order (`orig_index`), random (mean of 10 seeds), shortest-first, recently-failed (α = 0.8); also score the dataset's published `baseline/` orders (matrix-naive, matrix-conditional-prob, optimal)
+- [ ] Our metrics on the dataset's own recently-failed orders reproduce the paper (okhttp 79.5%, cloudify 91.2%, HikariCP 69.0%); our recently-failed baseline lands within a few points
 - [ ] `core/signals/history.py` + `tests/test_no_leakage.py`
 - [ ] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight`
 - [ ] E1 → `results/e1_baselines.csv`
 
-**Gate 2:** P-only XGBoost beats random on APFD on both projects.
+**Gate 2:** P-only XGBoost beats random on APFD on all 3 projects.
 
 ### Phase 3: Core method (Wed 16 – Fri 18 Dec)
 
@@ -64,7 +62,7 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 - [ ] `core/fusion/engine.py`: score = α log P + β log(ε + R) − γ log C; tune α, β, γ on validation
 - [ ] E2 ablation (P, P+R, P+C, P+R+C) with Wilcoxon signed-rank + Vargha-Delaney A12 → `results/e2_ablation.csv`; also report which R components matter (language-neutral R vs name rules)
 
-**Gate 3:** E2 complete on both projects. Sashwath decides go / no-go on the cost report.
+**Gate 3:** E2 complete on all 3 projects. Sashwath decides go / no-go on the cost report.
 
 ### Phase 4: Results, demo, cost report (Sat 19 – Mon 21 Dec)
 
@@ -136,8 +134,8 @@ Build only if ahead of schedule after Gate 4. Otherwise these become product v0.
 
 | # | Question | Output | Status |
 | --- | --- | --- | --- |
-| E1 | Does ML beat simple orderings? | baselines × APFD/APFDc/TTFF | MVP |
-| E2 | What does each signal add? | P → P+R → P+C → P+R+C, p-values, A12; R components | MVP |
+| E1 | Does ML beat simple orderings? | baselines (ours and the dataset's matrix orders, optimal as ceiling) × APFD/APFDc/TTFF, all failing jobs and offenders | MVP |
+| E2 | What does each signal add? | P → P+R → P+C → P+R+C, p-values, A12; R components; all failing jobs and offenders | MVP |
 | E3 | Does the formula match a learned ranker? | table + SHAP plot | Cut 8 Dec |
 | E4 | How much is caught on a tight budget? | recall at 10/25/50% per method | MVP |
 | E5 | Does it hold for new tests? | APFD on jobs with history-less tests | Cut 8 Dec |

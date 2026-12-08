@@ -3,6 +3,9 @@
 Two tables per project, joined on job_id:
   jobs.parquet       one row per CI job
   test_runs.parquet  one row per (job, test class)
+
+Time order has two levels. `seq` orders jobs. `build_seq` orders builds: jobs of one build run at the
+same time, so a feature for a job may use only jobs from builds with a smaller `build_seq`.
 """
 
 from __future__ import annotations
@@ -14,14 +17,19 @@ from pandas.api import types as pdt
 JOBS: dict[str, str] = {
     "project": "str",
     "job_id": "int",
-    "seq": "int",  # time order, 0..n-1, unique
-    "commit_sha": "str",
-    "parent_sha": "str",  # may be missing for root commits
-    "changed_files": "list",
+    "build_id": "int",  # build key: jobs of one build share it (concurrent, never history for each other)
+    "build_seq": "int",  # time order of builds, 0..b-1; the leakage rule works on this
+    "seq": "int",  # time order of jobs, 0..n-1, unique
+    "commit_sha": "str",  # head commit the job built
+    "commit_shas": "list",  # every commit the job built (a push can build several)
+    "parent_sha": "str",  # first parent of commit_sha; missing for root commits or without Git data
+    "changed_files": "list",  # union of the files changed by commit_shas
     "lines_added": "int",
     "lines_deleted": "int",
     "n_tests": "int",
     "has_failure": "bool",
+    "is_offender": "bool",  # broke a run of green builds (a new regression)
+    "is_pr": "bool",  # pull-request job
 }
 
 TEST_RUNS: dict[str, str] = {
@@ -80,6 +88,11 @@ def validate_pair(jobs: pd.DataFrame, runs: pd.DataFrame) -> None:
         raise SchemaError("jobs.job_id: not unique")
     if jobs["seq"].duplicated().any():
         raise SchemaError("jobs.seq: not unique (time order has ties)")
+    by_seq = jobs.sort_values("seq")
+    if (by_seq["build_seq"].diff().dropna() < 0).any():
+        raise SchemaError("jobs.build_seq: goes back in time when jobs are ordered by seq")
+    if by_seq.groupby("build_id")["build_seq"].nunique().gt(1).any():
+        raise SchemaError("jobs.build_id: one build has several build_seq values")
     orphans = set(runs["job_id"]) - set(jobs["job_id"])
     if orphans:
         raise SchemaError(f"test_runs: {len(orphans)} job_ids not in jobs")

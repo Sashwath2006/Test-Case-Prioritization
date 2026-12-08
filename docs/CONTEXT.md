@@ -28,20 +28,22 @@ One line: *Run the tests most likely to catch this commit's bug, cheapest first,
 
 RTPTorrent (MSR 2020), version 1.0: Zenodo record 3712290, DOI 10.5281/zenodo.3712290. It holds real CI histories (2007–2016) of 20 open-source Java projects: for each job, the test classes that ran, their verdicts and durations, and the commit. Each project's Git repository supplies the diffs and source text. The facts that shape the design (a test is a test class, the job is the unit, no timestamps so jobs are ordered by `seq`) are in `AGENTS.md` under "RTPTorrent facts".
 
-Projects (chosen 8 Dec, confirm with `make survey`):
+Projects (chosen 8 Dec from the real files; counts are jobs that have a commit):
 
-- **okhttp** (github.com/square/okhttp): HTTP client library. About 5,400 cycles with 6.5% failing (about 350 failing), about 43 test classes per cycle. Main results project.
-- **cloudify** (github.com/CloudifySource/cloudify, archived): cloud deployment platform. About 5,000 cycles with 2.6% failing (about 130 failing), about 55 test classes, the most CI time of the usable projects. Second results project and the cost story.
-- **HikariCP** (github.com/brettwooldridge/HikariCP): JDBC connection pool. Small and fast; probably below the Gate 1 bars (about 84 failing, about 14 test classes). Development only.
-- **titan** (github.com/thinkaurelius/titan): graph database, very slow tests (about 68 s per class). Backup.
+- **okhttp** (github.com/square/okhttp): HTTP client library. 5,497 jobs (of 9,772; the rest have no commit mapping), 779 failing, median 47 test classes per job, about 1.9 jobs per build. Main results project.
+- **cloudify** (github.com/CloudifySource/cloudify, archived): cloud deployment platform. 4,973 jobs, 496 failing, median 48 test classes, the most CI time of the usable projects. Results project and the cost story.
+- **HikariCP** (github.com/brettwooldridge/HikariCP): JDBC connection pool. 1,577 jobs, 125 failing, median 25 test classes. Small and fast: the development project, and a results project since it passes Gate 1.
+- **titan** (github.com/thinkaurelius/titan): graph database. 941 jobs, 254 failing, very slow tests (about 68 s per class), about 2.5 jobs per build. Backup.
 
-Cycle counts and failure rates come from the TCPFramework study (Chojnacki & Madeyski 2026, after its own filtering); failing counts are estimates (cycles × failure rate). That study also found sling's repository unavailable and jcabi-github missing many commits or files, so neither is a backup, and DSpace has too few failing jobs (about 24).
+These come from a first pass over the files on 8 Dec; `results/phase1_join_report.md` has the final Gate 1 numbers. The TCPFramework study (Chojnacki & Madeyski 2026) found sling's repository unavailable and jcabi-github missing many commits or files, so neither is a backup, and DSpace has too few failing jobs.
 
 ## Glossary
 
 - **Job:** one CI run of the suite for one commit; the unit that is ranked and evaluated. One build can have several jobs.
-- **seq:** the order of jobs (rank of `job_id`). A feature for a job may use only jobs with a smaller `seq`.
-- **Temporal split:** first 60% of jobs for training, next 10% for validation (all tuning happens here), last 30% for testing. Never shuffled.
+- **Build:** the jobs Travis ran together for one push (for example several JDK versions); they run at the same time and build the same commits.
+- **seq / build_seq:** the order of jobs (rank of `job_id`) and of builds. A feature for a job may use only jobs from builds with a smaller `build_seq`, never its sibling jobs.
+- **Temporal split:** first 60% of builds for training, next 10% for validation (all tuning happens here), last 30% for testing. Never shuffled.
+- **Offender:** a job that broke a run of green builds, i.e. a new regression rather than a test that keeps failing.
 - **APFD:** how early the failures are found, by position in the order (1 is best).
 - **APFDc:** the same, weighted by test durations, so it measures how early in time.
 - **TTFF:** time to first failure, in seconds.
@@ -58,7 +60,8 @@ Cycle counts and failure rates come from the TCPFramework study (Chojnacki & Mad
 - This repository:
   - `AGENTS.md` (rules), `README.md` (GitHub front page), `docs/PLAN.md`, `docs/CONTEXT.md` (this file), `docs/ARCHITECTURE.md`, `docs/PRODUCT.md`.
   - `src/tcp/core/` (language-neutral core), `src/tcp/ingest/` (input adapters), `src/tcp/integrations/` (CLI and runner adapters). `tests/test_layers.py` keeps the core free of the other layers.
-  - `data/raw/rtp-torrent-v1.zip`: the dataset archive, partly downloaded (see Status). `data/` is git-ignored.
+  - `data/raw/rtp-torrent-v1.zip`: the dataset archive (4.14 GB, MD5 checked). `data/raw/rtptorrent/`: the parts we use, unpacked by `scripts/extract_rtptorrent.py`. `data/` is git-ignored.
+  - `scripts/build_data.py` writes `data/processed/<project>/{jobs,test_runs}.parquet`; `scripts/join_report.py` writes `results/phase1_join_report.md`.
   - `notes/`: private working notes (schedule, open personal questions). Git-ignored, never pushed.
   - `scripts/fetch_rtptorrent.sh`: resumable download with MD5 and zip checks.
 
@@ -74,19 +77,19 @@ Done:
 - `ingest/rtptorrent.py::build_tables`: joins the two RTPTorrent CSVs into `jobs` and `test_runs`, with `seq` and the verdict and duration rules.
 - `ingest/git_diffs.py::numstat`: per-commit `git diff --numstat -M` against the first parent, handling renames, binary files and root commits, cached to Parquet.
 - Dataset version fixed to v1.0 and recorded in `configs/projects.yaml`.
+- 8 Dec: dataset downloaded (MD5 and zip checked) and the needed parts unpacked (`scripts/extract_rtptorrent.py`). Adapter and schema reworked for the real archive (inferred builds with `build_id` / `build_seq`, `commit_shas` with the union of changed files, head commit from Git, `is_offender` / `is_pr`), `git_diffs.check_repo`, and the Phase 1 scripts `build_data.py` and `join_report.py`, tested end to end on a tiny project.
 - 8 Dec: `core/eval/metrics.py` (APFD, APFDc, TTFF, budget recall) with two hand-worked examples in `tests/test_metrics.py`; built ahead of Phase 2 because it needs no data.
 - 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
 
 Not done:
 
-- The dataset download stopped at 1.36 GB of 4.14 GB after 4 attempts on 29 Oct. Resume with `bash scripts/fetch_rtptorrent.sh`.
-- The rest of Phase 1: survey on real data, confirming the projects, processed Parquet files, the `seq` check, the join report.
+- Running `scripts/build_data.py` and `scripts/join_report.py` on the real data, the survey, and confirming the projects from the join report (Gate 1).
 - Everything in Phases 2–4. Those modules exist only as placeholder files.
 - No report chapters in `report/`. Check whether any were written elsewhere.
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 31 tests. On 8 Dec all 31 passed in a copy with Python 3.13 and pandas 3.0.5, and the 20 written before the metrics also passed on the Mac with the pinned versions (Python 3.11, pandas 2.2.3). `make lint` is clean.
+Tests: 50 tests, all passing on 8 Dec in a copy with Python 3.13 and pandas 3.0.5; the first 35 also passed on the Mac with the pinned versions (Python 3.11, pandas 2.2.3). `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
@@ -95,7 +98,8 @@ Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A histo
 - **18 Oct 2026.** Original plan: 3 projects, 4 baselines, P + R + C with formula fusion, experiments E1–E6.
 - **29 Oct 2026.** Use RTPTorrent v1.0, the version the paper cites, so its APFD figures are a valid sanity check. v0.9 is the fallback.
 - **8 Dec 2026, re-plan (PLAN.md).** Cut: GitHub Action, E5 cold-start study, E3 learned ranker + SHAP, the pytest plugin demo with its JUnit adapter (both move to product v0.1), and the third project.
-- **8 Dec 2026, projects.** okhttp and cloudify for results, HikariCP for development, titan as backup (replacing DSpace, sling and jcabi-github). To confirm with `make survey`.
+- **8 Dec 2026, projects.** okhttp and cloudify for results, HikariCP for development, titan as backup (replacing DSpace, sling and jcabi-github). Later the same day, after a first pass over the real files: HikariCP becomes a third results project (it passes Gate 1).
+- **8 Dec 2026, data (after inspecting the v1.0 archive).** (1) A job's changed files are the union over all the commits it built. (2) Changed files come from `-patches.csv`; Git supplies line counts, head commits and (later) file text. (3) Time is counted in builds: features may use only earlier builds, splits are by `build_seq`; builds are inferred from consecutive job ids with identical commits and checked against Travis build ids. (4) The dataset's `baseline/` orders are used to check metrics and harness, as two extra baselines (matrix-naive, matrix-conditional-prob) and as the optimal ceiling. (5) E1 and E2 are reported on all failing jobs and on the offenders subset. (6) Three results projects.
 - **8 Dec 2026, scope ("option C").** R is language-neutral (co-change and BM25, plus co-failure; name rules optional). The cost work shrinks to a cost report (E7: fail-fast savings, money and CO₂, net of overhead). Safe selection with ACI (E7a) and exploration (E7b), agreed earlier the same day, move to stretch and to product v0.3.
 - **8 Dec 2026, architecture (ARCHITECTURE.md).** Unit of a test = test file (class in Java); Parquet store for the thesis, SQLite for the product; XGBoost for the thesis, scikit-learn HistGradientBoosting as the product default; test identity = repo-relative test file path; default product mode `order`; rename `tcp` before v0.1; layers `core` / `ingest` / `integrations`.
 - **8 Dec 2026, product (PRODUCT.md).** After the thesis, release as an open-source CLI and Python library delivered through a GitHub Action and test-runner plugins (pytest first; Jest and JUnit 5 next; an MCP/agent tool), not as SaaS. v0.1 planned for January–February 2027.

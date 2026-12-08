@@ -57,6 +57,27 @@ def first_parent(repo: Path, sha: str) -> str | None:
     return out[1] if len(out) > 1 else None
 
 
+def head_commit(repo: Path, shas: list[str]) -> str:
+    """The newest of several commits a job built: the first of them in topological order (a commit no
+    other given commit descends from)."""
+    if len(shas) == 1:
+        return shas[0]
+    return git(repo, "rev-list", "--topo-order", "-n", "1", *sorted(shas)).strip()
+
+
+def commit_times(repo: Path, shas: list[str], batch: int = 200) -> dict[str, int]:
+    """Committer time (Unix seconds) of each commit, asked of Git in batches."""
+    out: dict[str, int] = {}
+    shas = sorted(set(shas))
+    for i in range(0, len(shas), batch):
+        for line in git(
+            repo, "log", "--no-walk=unsorted", "--format=%H %ct", *shas[i : i + batch]
+        ).splitlines():
+            sha, ts = line.split()
+            out[sha] = int(ts)
+    return out
+
+
 def parse_numstat_z(out: str) -> tuple[list[str], int, int]:
     """Parse `git diff --numstat -M -z` output.
 
