@@ -68,14 +68,17 @@ def select_members(
     survey_all: bool = True,
     survey_skip: frozenset[str] = SURVEY_SKIP,
 ) -> list[str]:
-    """Archive member names to extract (files only), in archive order."""
+    """Archive member names to extract, in archive order. Files only, except inside repositories: a bare
+    Git repository needs its empty folders too (git does not recognise a folder without `refs/`)."""
     names = list(names)
     folders = set(resolve_projects(projects, project_folders(names)).values())
     keep = []
     for name in names:
-        if name.endswith("/"):
-            continue
         parts = PurePosixPath(name).parts
+        if name.endswith("/"):
+            if len(parts) >= 3 and parts[:2] == (ROOT, "repo") and parts[2] in folders:
+                keep.append(name)
+            continue
         if len(parts) < 2 or parts[0] != ROOT:
             continue
         if len(parts) == 2:
@@ -103,6 +106,9 @@ def extract(archive: Path, out_dir: Path, members: Iterable[str]) -> tuple[int, 
             target = (out_dir / PurePosixPath(name).relative_to(ROOT)).resolve()
             if out_root not in target.parents:
                 raise ValueError(f"refusing to write outside {out_dir}: {name}")
+            if name.endswith("/"):
+                target.mkdir(parents=True, exist_ok=True)
+                continue
             if target.exists() and target.stat().st_size == info.file_size:
                 skipped += 1
                 continue

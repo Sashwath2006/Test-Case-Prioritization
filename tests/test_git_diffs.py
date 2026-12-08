@@ -8,7 +8,15 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from tcp.ingest.git_diffs import EMPTY_TREE, build_diffs, commit_exists, first_parent, numstat
+from tcp.ingest.git_diffs import (
+    EMPTY_TREE,
+    NotARepositoryError,
+    build_diffs,
+    check_repo,
+    commit_exists,
+    first_parent,
+    numstat,
+)
 
 
 def run(repo: Path, *args: str) -> str:
@@ -118,3 +126,22 @@ def test_build_diffs_caches_and_reports_missing(repo, tmp_path):
     assert sorted(diffs2["commit_sha"]) == sorted([sha["root"], sha["edit"], sha["ren"]])
     assert pd.read_parquet(cache).shape[0] == 3
     assert diffs2["lines_added"].dtype == "int64"
+
+
+def test_check_repo_accepts_work_tree_and_bare_repos(repo, tmp_path):
+    r, _ = repo
+    check_repo(r)
+    bare = tmp_path / "bare.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(r), str(bare)], check=True)
+    check_repo(bare)
+
+
+def test_folder_inside_a_repo_is_not_a_repo(repo):
+    # git -C would silently fall back to the enclosing repository; build_diffs must refuse instead
+    r, _ = repo
+    inner = r / "not-a-repo"
+    inner.mkdir()
+    with pytest.raises(NotARepositoryError):
+        check_repo(inner)
+    with pytest.raises(NotARepositoryError):
+        build_diffs(inner, ["deadbeef"])

@@ -28,6 +28,24 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
 
 
+def check_repo(repo: Path) -> None:
+    """Raise NotARepositoryError unless `repo` is itself a Git repository (bare or with a work tree).
+
+    Without this check, `git -C <folder>` on a folder that is not a repository silently uses the nearest
+    repository above it, e.g. this project's own, and every commit looks "missing".
+    """
+    r = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True
+    )
+    git_dir = Path(r.stdout.strip()).resolve() if r.returncode == 0 else None
+    if git_dir not in {repo.resolve(), (repo / ".git").resolve()}:
+        raise NotARepositoryError(f"{repo} is not a Git repository (git resolved it to {git_dir})")
+
+
+class NotARepositoryError(ValueError):
+    pass
+
+
 def commit_exists(repo: Path, sha: str) -> bool:
     r = subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True)
     return r.returncode == 0
@@ -99,6 +117,7 @@ def build_diffs(repo: Path, shas: list[str], cache: Path | None = None) -> tuple
     Returns (diffs, missing) where `missing` lists shas absent from the repo —
     Gate 1 requires that to be under 5% of jobs.
     """
+    check_repo(repo)
     if cache is not None and cache.exists():
         cached = pd.read_parquet(cache)
         known = set(cached["commit_sha"])

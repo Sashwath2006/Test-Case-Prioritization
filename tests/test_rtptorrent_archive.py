@@ -21,6 +21,10 @@ LAYOUT = [
     "MSR2/DSpace@DSpace/DSpace@DSpace.csv",
     "MSR2/DSpace@DSpace/DSpace@DSpace-patches.csv",
     "MSR2/SonarSource@sonarqube/SonarSource@sonarqube.csv",
+    "MSR2/repo/",
+    "MSR2/repo/square@okhttp/",
+    "MSR2/repo/square@okhttp/refs/",
+    "MSR2/repo/square@okhttp/refs/heads/",
     "MSR2/repo/square@okhttp/HEAD",
     "MSR2/repo/square@okhttp/objects/pack/p.pack",
     "MSR2/repo/DSpace@DSpace/HEAD",
@@ -45,6 +49,9 @@ def test_selection_keeps_what_the_project_uses():
         "MSR2/square@okhttp/square@okhttp-offenders.csv",
         "MSR2/square@okhttp/okhttp-job-commits.csv",
         "MSR2/square@okhttp/baseline/okhttp@recently-failed.csv",
+        "MSR2/repo/square@okhttp/",
+        "MSR2/repo/square@okhttp/refs/",
+        "MSR2/repo/square@okhttp/refs/heads/",
         "MSR2/repo/square@okhttp/HEAD",
         "MSR2/repo/square@okhttp/objects/pack/p.pack",
         "MSR2/DSpace@DSpace/DSpace@DSpace.csv",  # survey only: main CSV, no patches, no repo
@@ -60,14 +67,17 @@ def test_extract_strips_prefix_and_resumes(tmp_path):
     archive = tmp_path / "fake.zip"
     with zipfile.ZipFile(archive, "w") as z:
         for name in LAYOUT:
-            if not name.endswith("/"):
-                z.writestr(name, f"content of {name}\n")
+            z.writestr(name, "" if name.endswith("/") else f"content of {name}\n")
     out = tmp_path / "rtptorrent"
     members = select_members(LAYOUT, ["okhttp"])
-    assert extract(archive, out, members) == (len(members), 0)
+    files = [m for m in members if not m.endswith("/")]
+    written, skipped = extract(archive, out, members)
+    assert (written, skipped) == (len(files), 0)
     assert (
         (out / "square@okhttp" / "square@okhttp.csv").read_text().startswith("content of MSR2/square@okhttp")
     )
     assert (out / "repo" / "square@okhttp" / "objects" / "pack" / "p.pack").exists()
+    assert (out / "repo" / "square@okhttp" / "refs" / "heads").is_dir()  # empty folders git needs
     assert not (out / "square@okhttp" / "matrix-unit").exists()
-    assert extract(archive, out, members) == (0, len(members))  # second run skips everything
+    dirs = sum(m.endswith("/") for m in members)
+    assert extract(archive, out, members) == (0, len(members) - dirs)  # second run skips every file
