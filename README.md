@@ -52,7 +52,7 @@ Later releases add **safe test selection**: skipping low-risk tests while adapti
 
 ## Evaluation
 
-All experiments use a **temporal split**: jobs are grouped into builds and kept in time order; the first 60% go to training, the next 10% to validation and the last 30% to testing, cutting only between builds. Nothing is shuffled. The replay harness shows a ranker only what is known before the tests run, and lets it learn from a build only after the build is scored, so no job learns from its own outcome or a sibling job's.
+All experiments use a **temporal split**: jobs are grouped into builds and kept in time order; the first part holds 60% of the failing jobs (training), the next 10% (validation) and the last 30% (testing), cutting only between builds. Failures cluster early in a project's life, so counting failing jobs rather than builds keeps enough of them to test on. Nothing is shuffled. The replay harness shows a ranker only what is known before the tests run, and lets it learn from a build only after the build is scored, so no job learns from its own outcome or a sibling job's.
 
 **Metrics**
 

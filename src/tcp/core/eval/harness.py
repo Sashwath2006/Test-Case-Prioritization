@@ -10,8 +10,10 @@ What a ranker sees when it orders a job is limited to what is known before the t
 PRE_RUN_JOB_COLUMNS of the job and PRE_RUN_TEST_COLUMNS of its tests (no verdicts, no durations of
 this run, no offender flag).
 
-Splits are 60/10/30 over builds (whole builds, never shuffled). Eligible jobs have at least one failing
-test and at least MIN_TESTS tests, as in the TCPFramework study on RTPTorrent.
+Splits are 60/10/30 in time order, cut only between builds and never shuffled. By default the cuts are
+counted in eligible jobs (decided 8 Dec: failures cluster early, so counting builds left too few failing
+jobs to test and tune on). Eligible jobs have at least one failing test and at least MIN_TESTS tests, as
+in the TCPFramework study on RTPTorrent.
 """
 
 from __future__ import annotations
@@ -75,14 +77,14 @@ def assign_splits(
     jobs: pd.DataFrame,
     fractions: Sequence[float] = DEFAULT_FRACTIONS,
     *,
-    split_by: str = "builds",
+    split_by: str = "eligible",
     min_tests: int = MIN_TESTS,
 ) -> pd.Series:
     """Split label per job (indexed like `jobs`), cutting the build sequence into 60/10/30 parts.
 
-    split_by="builds":   each part holds its fraction of the builds.
     split_by="eligible": each part holds its fraction of the eligible jobs (see `eligible`). Failures
-                         cluster in time, so this keeps enough scored jobs in every part.
+                         cluster in time, so this keeps enough scored jobs in every part. The default.
+    split_by="builds":   each part holds its fraction of the builds.
     Either way the cuts fall between builds, so sibling jobs always share a split, and time order holds.
     """
     if len(fractions) != len(SPLITS) or min(fractions) < 0 or not np.isclose(sum(fractions), 1.0):
@@ -180,7 +182,7 @@ def replay(
     runs: pd.DataFrame,
     *,
     split: str = "test",
-    split_by: str = "builds",
+    split_by: str = "eligible",
     min_tests: int = MIN_TESTS,
     budgets: Sequence[float] = DEFAULT_BUDGETS,
     fractions: Sequence[float] = DEFAULT_FRACTIONS,
@@ -207,7 +209,7 @@ def replay_optimal(
     runs: pd.DataFrame,
     *,
     split: str = "test",
-    split_by: str = "builds",
+    split_by: str = "eligible",
     min_tests: int = MIN_TESTS,
     budgets: Sequence[float] = DEFAULT_BUDGETS,
     fractions: Sequence[float] = DEFAULT_FRACTIONS,

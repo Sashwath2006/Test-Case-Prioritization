@@ -2,9 +2,9 @@
 projects: [okhttp, cloudify, titan, HikariCP]   # HikariCP is the dev project: reported, not a results project
 split: test
 # How the 60/10/30 cuts are counted, always between whole builds in time order:
-#   builds    each part holds 60/10/30% of the builds (docs/PLAN.md as written on 8 Dec)
-#   eligible  each part holds 60/10/30% of the eligible failing jobs (proposed, see docs/PLAN.md)
-split_by: builds
+#   eligible  each part holds 60/10/30% of the eligible failing jobs (decided 8 Dec, docs/PLAN.md)
+#   builds    each part holds 60/10/30% of the builds (leaves 31 test jobs on cloudify)
+split_by: eligible
 min_tests: 6
 random_seeds: 10
 recently_failed_alpha: 0.8

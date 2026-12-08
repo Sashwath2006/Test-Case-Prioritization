@@ -28,7 +28,7 @@ def test_splits_count_whole_builds_in_time_order():
     builds[6] = [job(PASS, FAIL, PASS, PASS, PASS, PASS), job(PASS, PASS, PASS, PASS, PASS, PASS)]
     jobs, runs = make_project(builds)
     validate_pair(jobs, runs)
-    split = assign_splits(jobs)
+    split = assign_splits(jobs, split_by="builds")
     per_build = split.groupby(jobs["build_seq"]).agg(set)
     assert all(len(s) == 1 for s in per_build)  # sibling jobs share a split
     assert [s.pop() for s in per_build] == ["train"] * 6 + ["validation"] + ["test"] * 3
@@ -37,11 +37,11 @@ def test_splits_count_whole_builds_in_time_order():
 def test_splits_by_eligible_jobs_follow_where_the_failures_are():
     jobs, _ = make_project(ten_builds(fail_in={0, 1, 2, 3, 4, 5, 8, 9}) + [[job(*[PASS] * 6)]] * 10)
     # 8 failing jobs in builds 0-5, 8, 9; 10 green builds after them
-    split = assign_splits(jobs, split_by="eligible").groupby(jobs["build_seq"]).first()
+    split = assign_splits(jobs).groupby(jobs["build_seq"]).first()  # default: count eligible jobs
     assert split.iloc[:5].eq("train").all()  # 60% of 8 eligible -> 5 jobs (round(4.8))
     assert split.iloc[5] == "validation"  # 70% -> 6
     assert split.iloc[6:].eq("test").all()  # the last 2 failing jobs and the green tail
-    by_builds = assign_splits(jobs).groupby(jobs["build_seq"]).first()
+    by_builds = assign_splits(jobs, split_by="builds").groupby(jobs["build_seq"]).first()
     assert by_builds.iloc[12:14].eq("validation").all()  # counting builds puts the cuts at 12 and 14
 
 
@@ -120,10 +120,13 @@ def test_replay_scores_the_order_the_ranker_returns():
 
 def test_replay_scores_only_eligible_jobs_of_the_split():
     jobs, runs = make_project(ten_builds(fail_in={1, 6, 7, 9}))
-    out = replay(OriginalOrder(), jobs, runs)
+    out = replay(OriginalOrder(), jobs, runs, split_by="builds")
     assert out["build_seq"].tolist() == [7, 9]
     assert out["split"].eq("test").all()
-    assert replay(OriginalOrder(), jobs, runs, split="validation")["build_seq"].tolist() == [6]
+    validation = replay(OriginalOrder(), jobs, runs, split="validation", split_by="builds")
+    assert validation["build_seq"].tolist() == [6]
+    # counted in eligible jobs (4): train ends with the 2nd (build 6), validation holds the 3rd (build 7)
+    assert replay(OriginalOrder(), jobs, runs)["build_seq"].tolist() == [9]
     assert replay(OriginalOrder(), jobs, runs, split="all")["build_seq"].tolist() == [1, 6, 7, 9]
 
 
@@ -152,7 +155,7 @@ def test_optimal_is_the_ceiling():
 def test_summarize_reports_all_failing_jobs_and_the_offenders():
     build_8_job = 1000 + 11 * 8  # one job per build, ids 11 apart
     jobs, runs = make_project(ten_builds(fail_in={7, 8, 9}), offenders={build_8_job})
-    out = replay(OriginalOrder(), jobs, runs)
+    out = replay(OriginalOrder(), jobs, runs, split="all")
     table = summarize(out).set_index("subset")
     assert table.loc["failing", "jobs"] == 3
     assert table.loc["offenders", "jobs"] == 1
