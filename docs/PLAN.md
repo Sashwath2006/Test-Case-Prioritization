@@ -51,7 +51,9 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 - [x] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight` (8 Dec). Before the first fit (10 failing runs) it ranks by the recently-failed score. `core/eval/stats.py` (Wilcoxon signed-rank, A12) came forward from Phase 3 for the Gate 2 check
 - [x] E1 → `results/e1_baselines.csv` and `.md` (8 Dec, `experiments/e1_baselines.py`, about 4 minutes)
 
-**Gate 2:** P-only XGBoost beats random on APFD on all 3 projects. **Passed 8 Dec:** APFD 93.2 / 94.5 / 78.5% against random's 50.0 / 49.1 / 52.0% (Wilcoxon p ≤ 7e-11, A12 0.86–0.98). Against recently-failed P-only is level, not better: mean APFD 93.2 vs 92.8, 94.5 vs 92.5, 78.5 vs 78.3, but it loses more jobs than it wins (okhttp 22 / 56, p = 0.005) and trails on titan's validation window (73.4 vs 80.5). Whether R and C lift it above recently-failed is the question E2 answers.
+**Gate 2:** P-only XGBoost beats random on APFD on all 3 projects. **Passed 8 Dec** (the Mac's run): APFD 93.9 / 94.5 / 77.6% against random's 50.0 / 49.1 / 52.0% (Wilcoxon p ≤ 5e-10, A12 0.83–0.98). Against recently-failed P-only is level, not better: mean APFD 93.9 vs 92.8, 94.5 vs 92.5, 77.6 vs 78.3, but it loses more jobs than it wins on all three (27 / 49, 12 / 24, 23 / 37; no p below 0.05) and trails on titan's validation window (73.4 vs 80.5). Whether R and C lift it above recently-failed is the question E2 answers.
+
+Run-to-run variation: P-only's mean APFD moves by about ±0.7 points with the XGBoost seed (SD 0.57 on titan, 0.71 on HikariCP over 5 seeds), and the same code on the Mac and on Linux differs by up to 0.9 points on the results projects (1.7 on HikariCP), within the seed range. Differences that small between model-based rankers are noise unless averaged over seeds.
 
 ### Phase 3: Core method (Wed 16 – Fri 18 Dec)
 
