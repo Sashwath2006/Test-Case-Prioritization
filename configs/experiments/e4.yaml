@@ -1,0 +1,16 @@
+# E4 (Phase 4): budget recall curves (5%..100% of suite time) on the test window.
+# Run: python experiments/e4_budget.py
+projects: [okhttp, cloudify, titan]
+split: test
+split_by: eligible
+min_tests: 6
+random_seeds: 10
+recently_failed_alpha: 0.8
+failure_model:
+  retrain_every: 50
+  min_failures: 10
+cost_stat: median_last_5
+default_eps: 0.001
+budgets: [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00]
+highlighted_budgets: [0.10, 0.25, 0.50]
+tuned_weights_csv: results/e2_tuned_weights.csv

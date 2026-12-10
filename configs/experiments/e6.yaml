@@ -1,0 +1,20 @@
+# E6 (Phase 4): cross-project generalization summary across the three main RTPTorrent projects.
+# Run: python experiments/e6_projects.py
+projects: [okhttp, cloudify, titan]
+dev_project: HikariCP
+e1_per_job: data/interim/e1_per_job.parquet
+e2_per_job: data/interim/e2_per_job.parquet
+e2_stats_csv: results/e2_ablation_stats.csv
+e2_weights_csv: results/e2_tuned_weights.csv
+rankers:
+  - original
+  - random
+  - shortest_first
+  - recently_failed
+  - published matrix-naive
+  - published matrix-conditional-prob
+  - p_only
+  - p_r
+  - p_c
+  - p_r_c
+  - optimal
