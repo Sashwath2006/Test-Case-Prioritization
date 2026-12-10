@@ -1,7 +1,7 @@
 PY ?= python
 RAW ?= data/raw/rtptorrent
 
-.PHONY: help setup test lint format clean survey data experiments reproduce
+.PHONY: help setup test lint format clean survey data experiments figures reproduce
 
 help:  ## list the targets
 	@grep -E '^[a-z]+:.*## ' Makefile | sed 's/:.*## /\t/'
@@ -37,4 +37,7 @@ experiments:  ## run E1 -> E2 -> E4 -> E6 -> E7 into results/
 	$(PY) experiments/e6_projects.py
 	$(PY) experiments/e7_cost.py
 
-reproduce: data experiments  ## data and experiments end to end
+figures:  ## build report figures from results/
+	$(PY) experiments/make_figures.py
+
+reproduce: data experiments figures  ## data, experiments, and figures end to end
