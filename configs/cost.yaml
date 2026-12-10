@@ -1,0 +1,37 @@
+# Cost and carbon conversion rates for E7 (Phase 4).
+# All rates include low, mid, and high scenarios with public sources.
+#
+# Sources:
+#   usd_per_min:
+#     GitHub Actions standard hosted Linux runner pricing:
+#       low:  $0.008/min (2-vCPU standard Linux runner)
+#       mid:  $0.016/min (4-vCPU larger Linux runner)
+#       high: $0.032/min (8-vCPU larger Linux runner)
+#     https://docs.github.com/en/billing/managing-billing-for-products/about-billing-for-github-actions
+#   watts (effective runner power draw including datacenter PUE):
+#     Cloud Carbon Footprint (Thoughtworks) vCPU + memory thermal benchmarks (~15-35 W per small VM)
+#     multiplied by datacenter PUE (1.12 hyperscale to 1.25 industry average):
+#       low:  20 W (2-vCPU runner * ~1.12 PUE)
+#       mid:  45 W (4-vCPU runner * ~1.20 PUE)
+#       high: 90 W (8-vCPU runner * ~1.25 PUE)
+#     https://www.cloudcarbonfootprint.org/docs/methodology/
+#   gco2_per_kwh (electricity grid carbon intensity):
+#     Ember / IEA / US EPA eGRID annual grid emission factors:
+#       low:  150 gCO2e/kWh (low-carbon EU / Nordic-weighted grid)
+#       mid:  380 gCO2e/kWh (US national average, EPA eGRID)
+#       high: 480 gCO2e/kWh (global electricity average, IEA / Ember)
+#     https://ember-climate.org/data/data-tools/carbon-intensity/
+
+scenarios:
+  low:
+    usd_per_min: 0.008
+    watts: 20.0
+    gco2_per_kwh: 150.0
+  mid:
+    usd_per_min: 0.016
+    watts: 45.0
+    gco2_per_kwh: 380.0
+  high:
+    usd_per_min: 0.032
+    watts: 90.0
+    gco2_per_kwh: 480.0

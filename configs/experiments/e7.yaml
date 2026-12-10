@@ -1,0 +1,25 @@
+# E7 (Phase 4): fail-fast CI time, runner spend, and CO2 savings net of ranker overhead.
+# Run: python experiments/e7_cost.py
+projects: [okhttp, cloudify, titan, HikariCP]
+gate_projects: [okhttp, cloudify, titan]
+cost_config: configs/cost.yaml
+e1_per_job: data/interim/e1_per_job.parquet
+e2_per_job: data/interim/e2_per_job.parquet
+e2_summary_csv: results/e2_ablation.csv
+split_by: eligible
+min_tests: 6
+failure_model:
+  retrain_every: 50
+  min_failures: 10
+rankers:
+  - recently_failed
+  - p_only
+  - p_r
+  - p_c
+  - p_r_c
+  - optimal
+ml_rankers:
+  - p_only
+  - p_r
+  - p_c
+  - p_r_c
