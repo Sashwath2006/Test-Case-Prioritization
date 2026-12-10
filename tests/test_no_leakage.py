@@ -20,13 +20,11 @@ def _with_changed_files(jobs: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-
 def _with_changed_files(jobs: pd.DataFrame) -> pd.DataFrame:
     """Attach deterministic synthetic changed_files per build so change leakage tests are non-vacuous."""
     out = jobs.copy()
     out["changed_files"] = [
-        ["src/Shared.java", f"src/Mod{b % 3}.java", f"T{b % 4}"]
-        for b in out["build_seq"].to_numpy(dtype=int)
+        ["src/Shared.java", f"src/Mod{b % 3}.java", f"T{b % 4}"] for b in out["build_seq"].to_numpy(dtype=int)
     ]
     return out
 

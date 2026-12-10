@@ -244,3 +244,21 @@ def test_ingest_change_context_reads_point_in_time_blobs_without_future_leakage(
     )
     assert feats.shape == (2, 2 + len(CHANGE_FEATURES))
     assert np.all(np.isfinite(feats[list(CHANGE_FEATURES)].to_numpy()))
+
+    # Missing commit SHA (e.g. deleted PR commit in RTPTorrent) falls back cleanly to path tokens
+    missing_sha = "0" * 40
+    jobs_missing = pd.DataFrame(
+        [
+            {
+                "job_id": 102,
+                "build_seq": 2,
+                "commit_sha": missing_sha,
+                "parent_sha": None,
+                "changed_files": ["src/main/java/com/demo/Widget.java"],
+            }
+        ]
+    )
+    runs_missing = _runs(102, {"com.demo.WidgetTest": False})
+    ctx_missing = load_change_context(repo, jobs_missing, runs_missing, tmp_path / "interim2", "demo2")
+    assert "widget" in ctx_missing.diff_tokens(missing_sha)
+    assert ctx_missing.test_token_counts(missing_sha) == {}

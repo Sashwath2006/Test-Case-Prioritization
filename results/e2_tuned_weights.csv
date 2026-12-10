@@ -1,0 +1,33 @@
+project,ranker,alpha,beta,gamma,eps,val_apfdc,val_apfd,boundary_flag
+okhttp,p_r,1,1,0,0.0001,0.92852,0.971365,eps=min(0.0001)
+okhttp,p_c,1,0,0.05,0.001,0.934504,0.969808,interior
+okhttp,p_r_c,1,0.05,0.1,0.0001,0.935641,0.964774,eps=min(0.0001)
+okhttp,p_r_co_change,1,0.01,0,0.01,0.928267,0.971103,"beta=min(0.01), eps=max(0.01)"
+okhttp,p_r_bm25,1,0.5,0,0.0001,0.930849,0.973343,eps=min(0.0001)
+okhttp,p_r_co_failure,1,0.01,0,0.01,0.932537,0.971907,"beta=min(0.01), eps=max(0.01)"
+okhttp,p_r_path,1,1,0,0.01,0.931102,0.971533,eps=max(0.01)
+okhttp,p_r_naming,1,1,0,0.0001,0.92852,0.971365,eps=min(0.0001)
+cloudify,p_r,1,2,0,0.0001,0.906709,0.949899,eps=min(0.0001)
+cloudify,p_c,1,0,0.01,0.001,0.886356,0.921007,gamma=min(0.01)
+cloudify,p_r_c,1,2,0.01,0.0001,0.906621,0.94917,"eps=min(0.0001), gamma=min(0.01)"
+cloudify,p_r_co_change,1,0.25,0,0.01,0.89054,0.924573,eps=max(0.01)
+cloudify,p_r_bm25,1,1,0,0.01,0.905542,0.941227,eps=max(0.01)
+cloudify,p_r_co_failure,1,0.25,0,0.001,0.887415,0.92483,interior
+cloudify,p_r_path,1,0.5,0,0.01,0.887059,0.922378,eps=max(0.01)
+cloudify,p_r_naming,1,2,0,0.0001,0.907406,0.950324,eps=min(0.0001)
+titan,p_r,1,0.01,0,0.0001,0.7424,0.725476,"beta=min(0.01), eps=min(0.0001)"
+titan,p_c,1,0,0.01,0.001,0.74266,0.725013,gamma=min(0.01)
+titan,p_r_c,1,0.01,0.01,0.0001,0.742736,0.725013,"beta=min(0.01), eps=min(0.0001), gamma=min(0.01)"
+titan,p_r_co_change,1,0.25,0,0.001,0.743413,0.743808,interior
+titan,p_r_bm25,1,0.25,0,0.0001,0.747657,0.738169,eps=min(0.0001)
+titan,p_r_co_failure,1,1,0,0.0001,0.749331,0.785816,eps=min(0.0001)
+titan,p_r_path,1,0.5,0,0.01,0.746251,0.730142,eps=max(0.01)
+titan,p_r_naming,1,0.01,0,0.0001,0.7424,0.725476,"beta=min(0.01), eps=min(0.0001)"
+HikariCP,p_r,1,0.25,0,0.01,0.647504,0.75938,eps=max(0.01)
+HikariCP,p_c,1,0,4,0.001,0.888163,0.442641,gamma=max(4.0)
+HikariCP,p_r_c,1,2,1,0.01,0.900389,0.662338,eps=max(0.01)
+HikariCP,p_r_co_change,1,2,0,0.0001,0.682507,0.78355,eps=min(0.0001)
+HikariCP,p_r_bm25,1,0.25,0,0.01,0.636484,0.764791,eps=max(0.01)
+HikariCP,p_r_co_failure,1,1,0,0.001,0.685017,0.779942,interior
+HikariCP,p_r_path,1,0.5,0,0.0001,0.647379,0.75469,eps=min(0.0001)
+HikariCP,p_r_naming,1,0.25,0,0.01,0.647504,0.75938,eps=max(0.01)

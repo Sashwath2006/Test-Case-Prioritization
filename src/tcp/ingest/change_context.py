@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from tcp.core.signals.change import tokenize
-from tcp.ingest.git_diffs import EMPTY_TREE, check_repo
+from tcp.ingest.git_diffs import EMPTY_TREE, check_repo, commit_exists
 
 MAX_DIFF_LINES = 2000
 MAX_DIFF_TOKENS = 2000
@@ -74,7 +74,7 @@ def build_diff_tokens(
         parent = str(row.parent_sha) if pd.notna(row.parent_sha) and row.parent_sha else None
         raw_changed = row.changed_files
         changed = " ".join(str(f) for f in raw_changed) if raw_changed is not None else ""
-        diff_body = _extract_diff_text(repo, sha, parent)
+        diff_body = _extract_diff_text(repo, sha, parent) if commit_exists(repo, sha) else ""
         tokens = tokenize(f"{changed}\n{diff_body}")[:MAX_DIFF_TOKENS]
         rows.append({"commit_sha": sha, "diff_tokens": " ".join(tokens)})
 
@@ -210,6 +210,17 @@ def build_commit_test_blobs(
     ct_rows: list[dict[str, str]] = []
     for sha in todo_commits:
         tids = tests_by_commit[sha]
+        if not commit_exists(repo, sha):
+            for tid in tids:
+                ct_rows.append(
+                    {
+                        "commit_sha": sha,
+                        "test_id": tid,
+                        "test_path": "",
+                        "blob_sha": "",
+                    }
+                )
+            continue
         entries = _list_tree(repo, sha)
         wanted_suffixes = {tid.split("$", 1)[0].replace(".", "/") + ".java" for tid in tids}
         tree_paths, suffix_index = _build_suffix_index(entries, wanted_suffixes)

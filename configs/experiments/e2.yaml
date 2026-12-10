@@ -1,0 +1,18 @@
+# E2 (Phase 3): signal ablation (P, P+R, P+C, P+R+C) and R-component breakdown on the test window.
+# Run: python experiments/e2_ablation.py
+projects: [okhttp, cloudify, titan, HikariCP]   # HikariCP is the dev project: reported, not a gate project
+gate_projects: [okhttp, cloudify, titan]
+split: test
+split_by: eligible
+min_tests: 6
+recently_failed_alpha: 0.8
+failure_model:
+  retrain_every: 50
+  min_failures: 10
+cost_stat: median_last_5
+naming_config: configs/naming/java.yaml
+tuning:
+  metric: apfdc
+  weight_grid: [0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
+  eps_grid: [0.0001, 0.001, 0.01]
+  default_eps: 0.001
