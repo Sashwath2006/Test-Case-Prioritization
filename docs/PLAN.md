@@ -55,33 +55,31 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 
 Run-to-run variation: P-only's mean APFD moves by about ±0.7 points with the XGBoost seed (SD 0.57 on titan, 0.71 on HikariCP over 5 seeds), and the same code on the Mac and on Linux differs by up to 0.9 points on the results projects (1.7 on HikariCP), within the seed range. Differences that small between model-based rankers are noise unless averaged over seeds.
 
-### Phase 3: Core method (Wed 16 – Fri 18 Dec)
+### Phase 3: Core method (finished Thu 10 Dec)
 
-- [ ] `core/signals/change.py`, language-neutral R:
-  - co-change: how often each test file and the changed files were edited in the same past commits (from `git log`, smoothed)
-  - BM25 between the diff text and each test class's source at that commit
-  - co-failure relevance (share of past jobs touching any changed file in which the test failed, smoothed)
-  - optional extra: name match from `configs/naming/java.yaml` and shared package depth
-- [ ] Cold-start fallback: no history → co-change, BM25 and path relevance + neutral P prior
-- [ ] `core/signals/cost.py`: mean duration, median of last 5 runs, variance
-- [ ] `core/fusion/engine.py`: score = α log P + β log(ε + R) − γ log C; tune α, β, γ on validation
-- [ ] E2 ablation (P, P+R, P+C, P+R+C) with Wilcoxon signed-rank + Vargha-Delaney A12 → `results/e2_ablation.csv`; also report which R components matter (language-neutral R vs name rules)
+- [x] `core/signals/change.py`, language-neutral R (10 Dec):
+  - co-change: how often each test file and the changed files were edited in the same past commits (incremental inverted index from builds `< b`, zero-prior shrinkage `k=2.0`)
+  - BM25 between the diff text and each test class's source at that commit (point-in-time `git cat-file --batch` blob cache in `ingest/change_context.py`, zero-overlap guard)
+  - co-failure relevance (zero-prior shrinkage `k=2.0`, smoothed over builds `< b`)
+  - path similarity (`path_sim`, day-0 token Jaccard); optional extra: name match from `configs/naming/java.yaml` (`use_naming_rules=False` by default)
+- [x] Cold-start fallback: no history → co-change, BM25 and path relevance + neutral/recency P prior (10 Dec)
+- [x] `core/signals/cost.py`: Welford online mean duration and variance, median of last 5 runs, job-median cold-start fallback, corrupt-duration clamping (10 Dec)
+- [x] `core/fusion/engine.py`: score = α log P + β log(ε + R) − γ log C; NaN-before-clipping guards, `FusionBreakdown`, validation-only grid tuning (10 Dec)
+- [x] E2 ablation (P, P+R, P+C, P+R+C) with Wilcoxon signed-rank + Vargha-Delaney A12 → `results/e2_ablation.{csv,md}`, `e2_ablation_stats.csv`, `e2_tuned_weights.csv`; R components and language-neutral R vs name rules reported (10 Dec)
 
-**Gate 3:** E2 complete on all 3 projects. Sashwath decides go / no-go on the cost report.
+**Gate 3 passed on Thu 10 Dec:** E2 complete on all 3 main projects (`okhttp`, `cloudify`, `titan`). Sashwath gave **GO** for the E7 cost report.
 
-### Phase 4: Results, demo, cost report (Sat 19 – Mon 21 Dec)
+### Phase 4: Results, demo, cost report (finished Thu 10 Dec)
 
-This is the tightest phase. If Gate 3 has not passed by Fri 18 Dec, skip the cost report and describe it in Ch 6.
+- [x] E4 budget curves → `results/e4_budget.{csv,md}` + `report/figures/e4_budget.png` (15 time-budget points 5%–100%, 10 Dec)
+- [x] E6 per-project table → `results/e6_projects.{csv,md}` + `results/e6_macro_summary.csv` (10 Dec)
+- [x] `core/explain/explain.py` + `tcp rank --build <id>` (in `integrations/cli.py`): per-test one-line driver reasons, `--job`, `--top`, `--json`, verified on `HikariCP` (10 Dec)
+- [x] Cost report (E7) (10 Dec):
+  - [x] `core/eval/budget.py`: fail-fast savings; money and CO₂ from `configs/cost.yaml` (low/mid/high rates with public sources)
+  - [x] Overhead timing: logged `mean_latency_ms` per job + measured XGBoost retrain time per fit across all test-split jobs; net saving and break-even fail rate
+  - [x] E7 → `results/e7_cost.{csv,md}`
 
-- [ ] E4 budget curves → `results/e4_budget.csv` + figure
-- [ ] E6 per-project table → `results/e6_projects.csv`
-- [ ] `core/explain/explain.py` + `tcp rank --build <id>` (in `integrations/cli.py`): one line per test, e.g. "rank 3: 62% fail risk, co-changed with 2 changed files, 4 s"
-- [ ] Cost report (E7):
-  - [ ] `core/eval/budget.py`: fail-fast savings; money and CO₂ from `configs/cost.yaml` (rates with sources and a low–high range)
-  - [ ] Overhead timing: feature computation, scoring, retraining amortised per job; net saving
-  - [ ] E7 → `results/e7_cost.csv`
-
-**Gate 4 (Mon 21 Dec): feature freeze.** After this, only bug fixes, figures and the report.
+**Gate 4 (Thu 10 Dec): feature freeze passed.** All Phase 3–4 code, tests (141 passing), and experiment results are frozen; only report figures and write-up remain.
 
 ### Phase 5: Write-up (Tue 22 – Sun 27 Dec)
 

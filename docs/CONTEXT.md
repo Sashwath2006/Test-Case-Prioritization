@@ -2,7 +2,7 @@
 
 Background for anyone picking this project up, Sashwath or an AI agent. Read it with [`AGENTS.md`](../AGENTS.md) (rules for working on the code), [`PLAN.md`](PLAN.md) (scope and schedule) and [`ARCHITECTURE.md`](ARCHITECTURE.md) (code layout and design decisions). [`PRODUCT.md`](PRODUCT.md) covers what happens after the thesis.
 
-Last updated: Tue 8 Dec 2026.
+Last updated: Thu 10 Dec 2026.
 
 ## The project in plain words
 
@@ -65,33 +65,31 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
   - `notes/`: private working notes (schedule, open personal questions). Git-ignored, never pushed.
   - `scripts/fetch_rtptorrent.sh`: resumable download with MD5 and zip checks.
 
-## Status on 8 Dec 2026
+## Status on 10 Dec 2026
 
-Phase 1 is done: Gate 1 passed on 8 Dec for okhttp, cloudify and titan (`results/phase1_join_report.md`). Phase 2 is done too, a week early: harness, baselines, history features with the leakage test, the XGBoost failure model and E1. Gate 2 passed on 8 Dec (`results/e1_baselines.md`). Phase 3 (R, C, fusion, E2) is next. The schedule was rebuilt on 8 Dec (PLAN.md).
+Phases 1–4 are complete (Gates 1–4 passed):
 
-Done:
-
-- Repo scaffold, pinned dependencies, Makefile (with `help`, `lint`, `format` and `clean` targets since 8 Dec).
-- `core/schema.py` (moved from `ingest/schema.py` on 8 Dec): the common `jobs` and `test_runs` tables, with validation.
-- `scripts/survey.py`: ranks RTPTorrent projects against the Gate 1 criteria. Checked only on a fake dataset so far.
-- `ingest/rtptorrent.py::build_tables`: joins the two RTPTorrent CSVs into `jobs` and `test_runs`, with `seq` and the verdict and duration rules.
-- `ingest/git_diffs.py::numstat`: per-commit `git diff --numstat -M` against the first parent, handling renames, binary files and root commits, cached to Parquet.
-- Dataset version fixed to v1.0 and recorded in `configs/projects.yaml`.
-- 8 Dec: dataset downloaded (MD5 and zip checked) and the needed parts unpacked (`scripts/extract_rtptorrent.py`). Adapter and schema reworked for the real archive (inferred builds with `build_id` / `build_seq`, `commit_shas` with the union of changed files, head commit from Git, `is_offender` / `is_pr`), `git_diffs.check_repo`, and the Phase 1 scripts `build_data.py` and `join_report.py`, tested end to end on a tiny project.
-- 8 Dec: `core/eval/metrics.py` (APFD, APFDc, TTFF, budget recall) with two hand-worked examples in `tests/test_metrics.py`; built ahead of Phase 2 because it needs no data.
-- 8 Dec: package split into `core` / `ingest` / `integrations` (placeholders moved: `features/` became `core/signals/`; `models/`, `fusion/`, `eval/`, `explain/` moved under `core/`; `cli.py` moved to `integrations/cli.py` and the `tcp` entry point in `pyproject.toml` now points there). `tests/test_layers.py` added. Docs written: README, ARCHITECTURE, PRODUCT; PLAN and CONTEXT updated.
-- 8 Dec: `core/eval/harness.py` (temporal replay over builds, splits, `summarize`), `core/eval/baselines.py` (original, random, shortest-first, recently-failed, fixed published orders), `metrics.optimal_order`, `ingest/rtptorrent.read_published_orders`, and `experiments/e1_baselines.py` with `configs/experiments/e1.yaml`. On the test window, recently-failed is by far the strongest baseline (APFD 92.8% okhttp, 92.5% cloudify, 78.3% titan; optimal 97–99%).
-- 8 Dec: `core/signals/history.py` (`TestHistory`, `history_features`: 15 features, one implementation for training tables and live ranking) with `tests/test_history.py` and `tests/test_no_leakage.py`. About 2–3 s for all of okhttp's 236k runs. On their own, the smoothed-failure and time-since-failure features separate failing runs well (ROC AUC 0.93–0.96 on okhttp and cloudify, 0.86 on titan, all runs pooled).
-- 8 Dec: `core/models/failure_model.py` (XGBoost on the 15 history features, refit every 50 jobs on all history so far, `scale_pos_weight`; recently-failed score until the first fit) and `core/eval/stats.py` (Wilcoxon, A12). Gate 2 passed: P-only APFD 93.9 / 94.5 / 77.6% against random's 50.0 / 49.1 / 52.0%. Finding: P-only only matches recently-failed (means between 0.7 below and 2 above it on the test window, more jobs lost than won on every project; on titan's validation window 73.4 vs 80.5). One run of the model varies by about ±0.7 APFD points with the seed and by up to 0.9 between the Mac and Linux (1.7 on HikariCP). Recently-failed is a hard baseline, as LRTS (Cheng et al. 2024) also found.
+- **Phase 1 (Gate 1 passed 8 Dec):** `okhttp`, `cloudify`, and `titan` pass (`results/phase1_join_report.md`); `HikariCP` kept as the fast development project.
+- **Phase 2 (Gate 2 passed 8 Dec):** harness, baselines, `TestHistory`, `FailureModel`, and E1 (`results/e1_baselines.{md,csv}`).
+- **Phase 3 (Gate 3 passed 10 Dec):**
+  - `core/signals/cost.py`: `TestCost` (`COST_FEATURES`, Welford mean/variance, last-5 median, job-median cold-start fallback, corrupt-duration handling) + `tests/test_cost.py`.
+  - `core/signals/change.py` + `ingest/change_context.py`: language-neutral `TestChange` (`co_change`, `bm25_sim`, `co_failure`, `path_sim`; optional `name_match` off by default), zero-prior shrinkage (`k=2.0`), point-in-time `git cat-file --batch` blob-SHA cache with missing-commit fallback + `tests/test_change.py`.
+  - `core/fusion/engine.py`: `FusionRanker`, `fuse_scores` (NaN-before-clipping guards), `FusionBreakdown`, validation-only tuning (`collect_validation_signals`, `tune_fusion_weights`) + `tests/test_fusion.py`.
+  - `tests/test_no_leakage.py` extended over `history`, `cost`, and `change` features.
+  - E2 ablation (`experiments/e2_ablation.py` → `results/e2_ablation.{md,csv}`, `e2_ablation_stats.csv`, `e2_tuned_weights.csv`): on `cloudify`, `p_r` lifts APFD to `97.44%` (+2.97 pp over `p_only`, $p=3.17\times 10^{-5}$) and APFDc to `93.06%`; on `okhttp`, `p_r` lifts APFD to `94.93%` while `p_r_c` lifts APFDc to `88.67%` (vs. `87.97%` `p_only`, `87.59%` `recently_failed`); language-neutral `R` matches Java naming rules (`<= 0.04 pp` difference). Gate 3 passed; Sashwath approved GO for E7.
+- **Phase 4 (Gate 4 feature freeze passed 10 Dec):**
+  - E4 (`experiments/e4_budget.py` → `results/e4_budget.{csv,md}`, `report/figures/e4_budget.png`): 15-point budget recall curves (`5%..100%`) with `0.0050 pp` parity against E2.
+  - E6 (`experiments/e6_projects.py` → `results/e6_projects.{csv,md}`, `e6_macro_summary.csv`): `p_r` leads macro APFD (`90.04%`, avg rank `2.33`); `p_r_c` leads non-oracle macro APFDc (`84.22%`, avg rank `3.00`) and TTFF (`170.1 s` vs. `243.3 s` `recently_failed`, `826.6 s` `original`).
+  - Explainability & CLI (`core/explain/explain.py`, `integrations/cli.py`): `tcp rank --build <id>` with one-line driver explanations, `--job`, `--top`, and `--json`, verified on `HikariCP` build `72150503` + `tests/test_explain.py` and `tests/test_cli.py`.
+  - E7 (`configs/cost.yaml`, `core/eval/budget.py`, `experiments/e7_cost.py` → `results/e7_cost.{csv,md}`): across the 3 main projects' test splits (440 failing / 6,006 total jobs), `p_r_c` saves **2,687.7 runner-minutes net** over `original` (`$21.50–$86.01`, `0.1345–1.9352 kg CO2e`) with just `1.69 min` total ML overhead and break-even fail rates `0.0002%–0.046%` (vs. observed `5.9%–18.45%`).
 
 Not done:
 
-- The rest of Phases 2–4. Those modules exist only as placeholder files.
-- No report chapters in `report/`. Check whether any were written elsewhere.
+- Phase 5 publication figures for E2/E7 (`report/figures/`) and the thesis write-up / slides.
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 97 tests, all passing on 8 Dec in copies with Python 3.13 / pandas 3.0.5 and with Python 3.11 and the pinned versions, and the 83 before the failure model also on the Mac. Before the model was added, E1 matched byte for byte between the copies and the Mac. With the model it does not: same package versions, but P-only differs by up to 0.9 APFD points on the results projects (1.7 on HikariCP) between the Mac (arm64) and Linux (x86), about as much as changing the XGBoost seed. The Mac's run is the one committed. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
+Tests: 141 tests, all passing on 10 Dec (`make lint test` green). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
@@ -108,6 +106,8 @@ Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A histo
 - **8 Dec 2026, evaluation harness.** Rankers see only pre-run columns (no verdicts, durations of the current run or offender flag) and observe a build only after all its jobs are scored, so the leakage rule holds by construction. The ceiling is computed, not read from `baseline/`. The paper's Table 3 figures do not reproduce on v1.0, so the 29 Oct reason for v1.0 no longer holds as stated; the harness is checked against the published v1.0 orders instead (AGENTS.md). Split rule (Sashwath): the 60/10/30 cuts are counted in eligible failing jobs, because failures cluster early and counting builds left 31 test jobs on cloudify.
 - **8 Dec 2026, Gate 2.** Passed. P-only is level with recently-failed rather than better; logged as a finding, not tuned away on the test window. Any model changes (training window, class weighting) are tried on the validation window only.
 - **8 Dec 2026, repository.** Apache-2.0 licence. Personal notes live in the git-ignored `notes/` folder; public docs keep no schedule or personal details.
+- **10 Dec 2026, Phase 3 (Tickets 1–4) & Gate 3.** `TestCost` uses `median_last_5_s` as default scalar C with job-median cold-start fallback and `NaN`/non-positive clamping (`k` not needed; Welford variance). `TestChange` uses zero-prior shrinkage (`k=2.0`, no positive numerator prior), `max` aggregation over `changed_files`, point-in-time `git cat-file --batch` blob-SHA caching (`ingest/change_context.py`, with missing-commit fallback), and equal-weighted active components (`use_naming_rules=False` by default). `FusionRanker` tunes `(beta, gamma)` over `[0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0]` and `eps` over `[1e-4, 1e-3, 1e-2]` strictly on validation APFDc. Gate 3 passed; Sashwath approved **GO** for E7.
+- **10 Dec 2026, Phase 4 & Gate 4 feature freeze.** E4, E6, `explain.py` + `tcp rank --build <id>`, and E7 (`configs/cost.yaml`, `core/eval/budget.py`) completed and verified; Gate 4 feature freeze locked.
 
 ## Ideas considered on 8 Dec (not in scope)
 

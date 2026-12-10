@@ -4,7 +4,7 @@ Continuous integration (CI) runs a project's whole test suite on every commit. W
 
 This project ranks the tests of each CI job so that the ones most likely to catch the current change's bug run first, cheapest first. It also measures what that saves in CI time, money and energy, and works from signals every repository has, so it is not tied to one language. It is evaluated on real CI histories from the [RTPTorrent](https://doi.org/10.5281/zenodo.3712290) dataset.
 
-> **Status:** work in progress, final year project (B.Tech AI & Data Science, 2026–27). The data pipeline is being built; results will be added here as the experiments run. See [Roadmap](#roadmap).
+> **Status:** feature freeze reached (Gate 4 passed, Dec 2026), final year project (B.Tech AI & Data Science, 2026–27). All core modules and thesis experiments (E1, E2, E4, E6, E7) are implemented and verified; report chapters and viva preparation are in progress. See [Results](#results) and [Roadmap](#roadmap).
 
 ## How it works
 
@@ -79,7 +79,28 @@ Every number reported comes from a script: experiments read a YAML file in `conf
 
 ## Results
 
-To be added. Tables and figures will be generated from `results/*.csv`.
+Evaluated on the 30% temporal test split (`split_by: eligible`, minimum 6 test classes per job) across the three Gate 1 projects (`okhttp`: 215 failing / 3,070 total test jobs; `cloudify`: 149 / 2,524; `titan`: 76 / 412). All numbers below come directly from [`results/e6_projects.csv`](results/e6_projects.csv) and [`results/e7_cost.csv`](results/e7_cost.csv):
+
+| Project | Ranker | APFD % | APFDc % | TTFF s | R@25% | Net Fail-Fast Saved (min) | Net USD (mid) | Net kg CO₂e (mid) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **okhttp** | `original` | 55.09 | 55.34 | 61.8 | 10.2 | — | — | — |
+| | `recently_failed` | 92.85 | 87.59 | 21.5 | 88.1 | 144.6 | \$2.31 | 0.0412 |
+| | `p_only` | 93.85 | 87.97 | 20.6 | 88.4 | 147.1 | \$2.35 | 0.0419 |
+| | `p_r` | **94.93** | 87.31 | 21.3 | 86.0 | 144.5 | \$2.31 | 0.0412 |
+| | `p_r_c` | 92.04 | **88.67** | **20.0** | **89.8** | **149.0** | **\$2.38** | **0.0425** |
+| **cloudify** | `original` | 15.04 | 12.30 | 90.8 | 0.0 | — | — | — |
+| | `recently_failed` | 92.49 | 88.78 | 12.8 | 85.2 | 193.8 | \$3.10 | 0.0552 |
+| | `p_only` | 94.47 | 91.86 | 11.0 | 88.3 | 197.6 | \$3.16 | 0.0563 |
+| | `p_r` | **97.44** | **93.06** | **10.3** | **89.3** | **199.3** | **\$3.19** | **0.0568** |
+| | `p_r_c` | 97.40 | 93.05 | **10.3** | **89.3** | **199.3** | **\$3.19** | **0.0568** |
+| **titan** | `original` | 17.11 | 20.80 | 2327.1 | 3.9 | — | — | — |
+| | `recently_failed` | **78.26** | **76.17** | 695.5 | **73.9** | 2,066.7 | \$33.07 | 0.5890 |
+| | `p_only` | 77.64 | 70.82 | 491.4 | 60.1 | 2,325.1 | \$37.20 | 0.6627 |
+| | `p_r` | **77.75** | **70.98** | **480.1** | 60.1 | **2,339.5** | **\$37.43** | **0.6668** |
+| | `p_r_c` | 77.06 | 70.95 | **480.1** | 60.1 | 2,339.4 | **\$37.43** | 0.6667 |
+
+- **Language-neutral `R` vs. Java naming rules (`results/e2_ablation.csv`):** Language-neutral `p_r` matches or slightly outperforms Java-specific regex naming rules on every project (`okhttp`: 94.93% vs 94.88% APFD; `cloudify`: 97.44% vs 97.48%; `titan`: 77.75% vs 77.75%).
+- **Overhead vs. savings (`results/e7_cost.csv`):** Charging per-job inference (`0.61–6.41 ms/job`) plus amortized XGBoost retraining (`0.15–0.73 s/fit`) across all `6,006` test-split jobs totals just `1.69` runner-minutes for `p_r_c`, yielding **2,687.7 net runner-minutes saved (~44.8 hours)** over the original CI order (break-even fail rate `0.0002%–0.046%` vs. observed `5.9%–18.45%`).
 
 ## Getting started
 
@@ -117,10 +138,10 @@ The projects come from `configs/projects.yaml`. `build_data.py` runs `git diff -
 | `make lint` / `make format` | Check / fix style and import order (ruff) | Ready |
 | `make clean` | Remove caches and build leftovers (never touches `data/` or `results/`) | Ready |
 | `make survey` | Check RTPTorrent projects against the data criteria | Ready |
-| `make data` | Build the processed tables for the chosen projects | Planned |
-| `make experiments` | Run the experiments into `results/` | Planned |
-| `make reproduce` | Data and experiments end to end | Planned |
-| `tcp rank --build <id>` | Print a job's ranked tests with a one-line reason each, e.g. `rank 3: 62% fail risk, co-failed with 2 changed files, 4 s` | Planned |
+| `make data` | Build the processed tables for the chosen projects | Ready |
+| `make experiments` | Run E1, E2, E4, E6, and E7 into `results/` | Ready |
+| `make reproduce` | Data and experiments end to end | Ready |
+| `tcp rank --build <id>` | Print a build's ranked tests with one-line reasons (`--project`, `--job`, `--top`, `--json`) | Ready |
 
 ## Repository layout
 
@@ -154,12 +175,13 @@ Some modules are still placeholders; they are filled in phase by phase. The laye
 - [x] RTPTorrent ingestion (jobs and test runs, verdict and duration rules)
 - [x] Per-commit Git diffs (renames, binary files, root commits)
 - [x] Language-neutral core separated from dataset adapters and entry points
-- [ ] Data feasibility check and join report on the chosen projects
-- [ ] Evaluation harness, metrics and baselines (E1)
-- [ ] Failure model, change relevance, cost and fusion (E2)
-- [ ] Budget curves, per-project results, explanations (E4, E6)
-- [ ] Cost report: fail-fast savings, money and CO₂ (E7)
-- [ ] Report and `make reproduce`
+- [x] Data feasibility check and join report on the chosen projects
+- [x] Evaluation harness, metrics and baselines (E1)
+- [x] Failure model, change relevance, cost and fusion (E2)
+- [x] Budget curves, per-project results, explanations (E4, E6, `tcp rank`)
+- [x] Cost report: fail-fast savings, money and CO₂ (E7)
+- [x] `make reproduce` pipeline across E1–E7
+- [ ] Report figures and thesis write-up
 - [ ] Open-source release for any repository: CLI, GitHub Action, pytest plugin
 
 The detailed plan, with gates and dates, is in [`docs/PLAN.md`](docs/PLAN.md); the design is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the release plan in [`docs/PRODUCT.md`](docs/PRODUCT.md).

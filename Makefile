@@ -27,10 +27,14 @@ clean:  ## remove caches and build leftovers (never touches data/ or results/)
 survey:  ## rank RTPTorrent projects against the Gate 1 criteria
 	$(PY) scripts/survey.py --raw $(RAW) --out results/phase1_survey.csv
 
-data:  ## build data/processed/<project>/ (Phase 1, not implemented yet)
-	@echo "Not implemented yet: Phase 1 writes data/processed/<project>/{jobs,test_runs}.parquet (docs/PLAN.md)"
+data:  ## build data/processed/<project>/ from unpacked RTPTorrent files
+	$(PY) scripts/build_data.py
 
-experiments:  ## run the experiments into results/ (E1 so far)
+experiments:  ## run E1 -> E2 -> E4 -> E6 -> E7 into results/
 	$(PY) experiments/e1_baselines.py
+	$(PY) experiments/e2_ablation.py
+	$(PY) experiments/e4_budget.py
+	$(PY) experiments/e6_projects.py
+	$(PY) experiments/e7_cost.py
 
-reproduce: data experiments  ## data + experiments end to end
+reproduce: data experiments  ## data and experiments end to end
