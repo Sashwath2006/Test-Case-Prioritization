@@ -6,40 +6,51 @@ import pandas as pd
 import pytest
 
 from synthetic import make_project, random_project
+from tcp.core.signals.cost import COST_FEATURES, cost_features
 from tcp.core.signals.history import HISTORY_FEATURES, history_features
 
+EXTRACTORS = [
+    ("history", history_features, HISTORY_FEATURES),
+    ("cost", cost_features, COST_FEATURES),
+]
 
-def features_of_build(jobs, runs, b):
-    out = history_features(jobs, runs)
+
+def features_of_build(jobs, runs, b, extractor=history_features, cols=HISTORY_FEATURES):
+    out = extractor(jobs, runs)
     in_b = runs["job_id"].isin(jobs.loc[jobs["build_seq"] == b, "job_id"])
-    return out.loc[in_b, list(HISTORY_FEATURES)].sort_index()
+    return out.loc[in_b, list(cols)].sort_index()
 
 
+@pytest.mark.parametrize("name,extractor,cols", EXTRACTORS, ids=[e[0] for e in EXTRACTORS])
 @pytest.mark.parametrize("seed", [0, 1, 2])
-def test_features_ignore_their_own_build_and_later_ones(seed):
+def test_features_ignore_their_own_build_and_later_ones(name, extractor, cols, seed):
     jobs, runs = random_project(seed)
     for b in range(1, jobs["build_seq"].max() + 1):
-        expected = features_of_build(jobs, runs, b)
+        expected = features_of_build(jobs, runs, b, extractor, cols)
         later = runs["job_id"].isin(jobs.loc[jobs["build_seq"] >= b, "job_id"])
 
         flipped = runs.copy()
         flipped.loc[later, "failed"] = ~flipped.loc[later, "failed"]
         flipped.loc[later, "duration_s"] = 999.0
-        pd.testing.assert_frame_equal(features_of_build(jobs, flipped, b), expected)
+        pd.testing.assert_frame_equal(features_of_build(jobs, flipped, b, extractor, cols), expected)
 
         kept_jobs = jobs[jobs["build_seq"] <= b]
         truncated = runs[runs["job_id"].isin(kept_jobs["job_id"])]
-        pd.testing.assert_frame_equal(features_of_build(kept_jobs, truncated, b), expected)
+        pd.testing.assert_frame_equal(features_of_build(kept_jobs, truncated, b, extractor, cols), expected)
 
 
-def test_features_do_use_the_previous_build():
-    """Not vacuous: flipping build b-1 changes the features of build b."""
+@pytest.mark.parametrize("name,extractor,cols", EXTRACTORS, ids=[e[0] for e in EXTRACTORS])
+def test_features_do_use_the_previous_build(name, extractor, cols):
+    """Not vacuous: changing verdicts and durations in build b-1 changes the features of build b."""
     jobs, runs = random_project(0)
     b = 5
     before = runs["job_id"].isin(jobs.loc[jobs["build_seq"] == b - 1, "job_id"])
-    flipped = runs.copy()
-    flipped.loc[before, "failed"] = ~flipped.loc[before, "failed"]
-    assert not features_of_build(jobs, flipped, b).equals(features_of_build(jobs, runs, b))
+    changed = runs.copy()
+    changed.loc[before, "failed"] = ~changed.loc[before, "failed"]
+    changed.loc[before, "duration_s"] = changed.loc[before, "duration_s"] + 10.0
+    assert not features_of_build(jobs, changed, b, extractor, cols).equals(
+        features_of_build(jobs, runs, b, extractor, cols)
+    )
 
 
 def test_a_sibling_failure_is_invisible():
@@ -52,3 +63,17 @@ def test_a_sibling_failure_is_invisible():
     assert out.loc[(second, "A"), "fails"] == 0
     assert out.loc[(first, "A"), "fails"] == 0
     assert out.loc[(second, "A"), "runs"] == 1  # only build 0
+
+
+def test_a_sibling_duration_is_invisible():
+    """Two jobs of build 1 run test A with different durations; the second sees only build 0."""
+    base = [("A", False, 1.0)] + [(f"T{k}", False, 1.0) for k in range(5)]
+    slow = [("A", False, 99.0)] + base[1:]
+    fast = [("A", False, 2.0)] + base[1:]
+    jobs, runs = make_project([[base], [slow, fast]])
+    out = cost_features(jobs, runs).set_index(["job_id", "test_id"])
+    first, second = jobs.loc[jobs["build_seq"] == 1, "job_id"]
+    for jid in (first, second):
+        assert out.loc[(jid, "A"), "mean_duration_s"] == pytest.approx(1.0)
+        assert out.loc[(jid, "A"), "median_last_5_s"] == pytest.approx(1.0)
+        assert out.loc[(jid, "A"), "duration_var_s"] == pytest.approx(0.0)
