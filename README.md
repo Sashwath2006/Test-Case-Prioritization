@@ -12,7 +12,7 @@ Each test class in a CI job gets three separate scores:
 
 | Signal | Question | How |
 | --- | --- | --- |
-| **P**: failure probability | Is this test likely to fail? | XGBoost classifier on the test's history (failure rate, recent failures, runs since last failure), retrained on a rolling window |
+| **P**: failure probability | Is this test likely to fail? | XGBoost classifier on the test's history (failure rate, recent failures, runs since last failure), retrained on an expanding window every 50 jobs |
 | **R**: change relevance | Is this test related to what changed? | How often the test and the changed files were edited together in past commits (co-change), text similarity between the diff and the test code (BM25), and past co-failure. No language-specific rules needed |
 | **C**: execution cost | How long does it take? | Mean duration, median of the last 5 runs, variance |
 

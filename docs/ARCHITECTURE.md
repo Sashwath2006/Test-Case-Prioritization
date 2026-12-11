@@ -54,7 +54,7 @@ Each signal returns a score per test, can explain itself, and can be switched of
 
 1. No history: a neutral prior.
 2. A few runs: a recency-weighted failure rate (the "recently failed" idea).
-3. Enough failing runs: a gradient-boosted classifier on history features, retrained on a rolling window (every 50 jobs in the thesis).
+3. Enough failing runs: a gradient-boosted classifier on history features, retrained on an expanding window (every 50 jobs in the thesis).
 
 **R, change relevance.** Built only from things every repo has, so it works in any language:
 

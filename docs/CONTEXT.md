@@ -2,7 +2,7 @@
 
 Background for anyone picking this project up, Sashwath or an AI agent. Read it with [`AGENTS.md`](../AGENTS.md) (rules for working on the code), [`PLAN.md`](PLAN.md) (scope and schedule) and [`ARCHITECTURE.md`](ARCHITECTURE.md) (code layout and design decisions). [`PRODUCT.md`](PRODUCT.md) covers what happens after the thesis.
 
-Last updated: Thu 10 Dec 2026.
+Last updated: Fri 11 Dec 2026.
 
 ## The project in plain words
 
@@ -65,7 +65,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
   - `notes/`: private working notes (schedule, open personal questions). Git-ignored, never pushed.
   - `scripts/fetch_rtptorrent.sh`: resumable download with MD5 and zip checks.
 
-## Status on 10 Dec 2026
+## Status on 11 Dec 2026
 
 Phases 1–4 are complete (Gates 1–4 passed):
 
@@ -82,14 +82,21 @@ Phases 1–4 are complete (Gates 1–4 passed):
   - E6 (`experiments/e6_projects.py` → `results/e6_projects.{csv,md}`, `e6_macro_summary.csv`): `p_r` leads macro APFD (`90.04%`, avg rank `2.33`); `p_r_c` leads non-oracle macro APFDc (`84.22%`, avg rank `3.00`) and TTFF (`170.1 s` vs. `243.3 s` `recently_failed`, `826.6 s` `original`).
   - Explainability & CLI (`core/explain/explain.py`, `integrations/cli.py`): `tcp rank --build <id>` with one-line driver explanations, `--job`, `--top`, and `--json`, verified on `HikariCP` build `72150503` + `tests/test_explain.py` and `tests/test_cli.py`.
   - E7 (`configs/cost.yaml`, `core/eval/budget.py`, `experiments/e7_cost.py` → `results/e7_cost.{csv,md}`): across the 3 main projects' test splits (440 failing / 6,006 total jobs), `p_r_c` saves **2,687.8 runner-minutes net** over `original` (`$21.50–$86.01`, `0.1344–1.9352 kg CO2e`) with just `1.68 min` total ML overhead and break-even fail rates `0.0002%–0.046%` (vs. observed `5.9%–18.45%`).
+- **Phase 5 (report and viva hardening, 11 Dec):** code frozen at the Gate 4 commit `dee67d6` (`git diff --quiet dee67d6 -- src experiments` holds). A read-only audit cross-checked the report drafts against `results/*.csv`; `report/00` and `04`–`07` were then corrected:
+  - Holm–Bonferroni over the 54 headline E2 comparisons: 5 survive (`cloudify` APFD gains for `p_r` and `p_r_c`; three `okhttp` APFD losses when cost is added). After correction no arm beats `recently_failed` on any main project.
+  - `p_r_c` is on par with `recently_failed` on macro APFDc (`84.22%` vs. `84.18%`); the macro TTFF lead comes mostly from `titan` and is not significant there (`p = 0.73`).
+  - E7 attribution: `p_only` alone nets `99.3%` of `p_r_c`'s `2,687.8` net minutes, `recently_failed` nets `2,405.1`, and `titan` contributes `87%`.
+  - Java naming rules fire on only `0.34–1.81%` of test-split runs (`0/164` failing runs on `titan`), so naming parity (`≤ 0.23 pp`) is no longer presented as cross-language evidence.
+  - P is described as an uncalibrated risk score and the `FailureModel` window as expanding; seven threats to validity added (fail-fast assumption, split placement, overhead scope, multiple comparisons, `titan` dominance, tie-breaking without a zero weight, uncalibrated P).
+  - `scripts/report_tables.py` → `results/e2_holm_and_naming.csv` backs the report-only numbers (`tests/test_report_tables.py`).
 
 Not done:
 
-- Phase 5 publication figures for E2/E7 (`report/figures/`) and the thesis write-up / slides.
+- Report chapters 1–3 (introduction, literature review, design), the slide deck built from the `report/07` outline, the 3-minute demo recording, proofreading, and submission (Sun 27 Dec). Figures for E2, E4 and E7 exist in `report/figures/`.
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 141 tests, all passing on 10 Dec (`make lint test` green). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
+Tests: 150 tests, all passing on 11 Dec (`make format lint test` green; `tests/test_report_tables.py` added). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
@@ -108,6 +115,7 @@ Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A histo
 - **8 Dec 2026, repository.** Apache-2.0 licence. Personal notes live in the git-ignored `notes/` folder; public docs keep no schedule or personal details.
 - **10 Dec 2026, Phase 3 (Tickets 1–4) & Gate 3.** `TestCost` uses `median_last_5_s` as default scalar C with job-median cold-start fallback and `NaN`/non-positive clamping (`k` not needed; Welford variance). `TestChange` uses zero-prior shrinkage (`k=2.0`, no positive numerator prior), `max` aggregation over `changed_files`, point-in-time `git cat-file --batch` blob-SHA caching (`ingest/change_context.py`, with missing-commit fallback), and equal-weighted active components (`use_naming_rules=False` by default). `FusionRanker` tunes `(beta, gamma)` over `[0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0]` and `eps` over `[1e-4, 1e-3, 1e-2]` strictly on validation APFDc. Gate 3 passed; Sashwath approved **GO** for E7.
 - **10 Dec 2026, Phase 4 & Gate 4 feature freeze.** E4, E6, `explain.py` + `tcp rank --build <id>`, and E7 (`configs/cost.yaml`, `core/eval/budget.py`) completed and verified; Gate 4 feature freeze locked.
+- **11 Dec 2026, Phase 5 report hardening.** Code stays frozen at `dee67d6`; only the report, docs, and the new report-tables script change. Headline statistics use Holm–Bonferroni over a declared 54-test family (`p_r`, `p_c`, `p_r_c` × {`p_only`, `recently_failed`} × {APFD, APFDc, TTFF} × 3 main projects, failing jobs). The language-neutrality claim is narrowed to "naming rules add little on RTPTorrent", not cross-language generalization. P is reported as an uncalibrated risk score; verbatim CLI output keeps its "fail risk" label. Fixes that need code (a zero in the weight grid, saved full grids, per-component R weights, P calibration, timing the Git preprocessing in E7) are future work, not post-freeze changes.
 
 ## Ideas considered on 8 Dec (not in scope)
 

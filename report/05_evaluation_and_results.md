@@ -63,11 +63,11 @@ Table 5.2 summarizes the E1 test-split comparison (`results/e1_baselines.csv`) a
 | | `p_only` | 77.64 | 70.82 | **491.4** | 60.1 |
 | | `optimal` | 97.40 | 96.88 | 97.1 | 97.4 |
 
-**Gate 2 Outcome:** `p_only` decisively outperforms `random` on all three projects ($p \le 5.4 \times 10^{-10}$, Vargha–Delaney $A_{12} \in [0.83, 0.98]$, large). However, against `recently_failed`, `p_only` is statistically level ($p = 0.074$ on `okhttp`, $0.97$ on `cloudify`, $0.22$ on `titan`), losing on more individual jobs than it wins (`27/49`, `12/24`, `23/37`). Because historical failure features alone cannot distinguish which test breaks on a *new* code change or which failing test is cheapest, `R` and `C` are essential.
+**Gate 2 Outcome:** `p_only` decisively outperforms `random` on all three projects ($p \le 5.4 \times 10^{-10}$, Vargha–Delaney $A_{12} \in [0.83, 0.98]$, large). However, against `recently_failed`, `p_only` is statistically level ($p = 0.074$ on `okhttp`, $0.97$ on `cloudify`, $0.22$ on `titan`), losing on more individual jobs than it wins (`27/49`, `12/24`, `23/37`). History features alone cannot see which files today's commit changed or how long each test takes, which motivates testing whether `R` and `C` add signal (E2).
 
 ---
 
-## 5.3 Signal Ablation & Language-Neutral Parity (E2)
+## 5.3 Signal Ablation & Optional Naming Rules (E2)
 
 ### Validation-Tuned Fusion Weights
 With $\alpha = 1.0$ fixed for scale invariance, validation grid search (`results/e2_tuned_weights.csv`) selected:
@@ -103,12 +103,28 @@ Exact E1 parity was verified (`|ΔAPFD| <= 0.0037 pp`, `ΔTTFF = 0.0 s`). Across
 | | `p_r` | **69.54** | 65.19 | 27.7 | 24.2 | 43.8 | 68.3 | 0.61 / 1.21 |
 | | `p_r_c` | 48.04 | **82.15** | **17.9** | **52.6** | **63.5** | **87.7** | 0.63 / 1.20 |
 
-Paired Wilcoxon signed-rank tests (`p_r`, `p_c`, `p_r_c` vs. `p_only`):
-- **`cloudify`:** Both `p_r` and `p_r_c` deliver statistically significant gains over `p_only` on APFD ($+2.97\text{ pp}$, $p = 3.17 \times 10^{-5}$; $+2.93\text{ pp}$, $p = 4.00 \times 10^{-5}$), APFDc ($+1.20\text{ pp}$, $p = 6.15 \times 10^{-3}$; $+1.19\text{ pp}$, $p = 7.19 \times 10^{-3}$), and TTFF ($-0.69\text{ s}$, $p = 1.67 \times 10^{-2}$ / $1.89 \times 10^{-2}$).
-- **`okhttp`:** `p_r_c` raises APFDc by $+0.70\text{ pp}$ vs. `p_only` ($p = 0.102$) and $+1.08\text{ pp}$ vs. `recently_failed` ($p = 0.256$) while reducing TTFF to `20.0 s` ($-0.62\text{ s}$ vs. `p_only`, $-1.51\text{ s}$ vs. `recently_failed`), trading off $-1.82\text{ pp}$ in position-based APFD ($p = 4.18 \times 10^{-8}$, $A_{12} = 0.48$ negligible).
-- **`HikariCP`:** `p_r_c` improves APFDc by $+19.27\text{ pp}$ over `p_only` ($p = 4.14 \times 10^{-3}$, $A_{12} = 0.72$ large).
+Paired Wilcoxon signed-rank tests (`p_r`, `p_c`, `p_r_c` vs. `p_only`; raw two-sided $p$, with Holm-adjusted $p_{\text{adj}}$ from the family defined below):
+- **`cloudify`:** The APFD gains of `p_r` ($+2.97\text{ pp}$, $p = 3.17 \times 10^{-5}$, $p_{\text{adj}} = 1.65 \times 10^{-3}$) and `p_r_c` ($+2.93\text{ pp}$, $p = 4.00 \times 10^{-5}$, $p_{\text{adj}} = 2.04 \times 10^{-3}$) survive Holm correction. The APFDc gains ($+1.20$ / $+1.19\text{ pp}$, $p = 6.15 \times 10^{-3}$ / $7.19 \times 10^{-3}$) and TTFF reductions ($-0.69\text{ s}$, $p = 1.67 \times 10^{-2}$ / $1.89 \times 10^{-2}$) are significant only before correction ($p_{\text{adj}} \ge 0.29$).
+- **`okhttp`:** `p_r_c` raises APFDc by $+0.70\text{ pp}$ vs. `p_only` ($p = 0.102$) and $+1.08\text{ pp}$ vs. `recently_failed` ($p = 0.256$) while reducing TTFF to `20.0 s` ($-0.62\text{ s}$ vs. `p_only`, $-1.51\text{ s}$ vs. `recently_failed`); none of these differences is significant. The accompanying $-1.82\text{ pp}$ loss in position-based APFD vs. `p_only` is significant ($p = 4.18 \times 10^{-8}$, $p_{\text{adj}} = 2.25 \times 10^{-6}$; 5 wins vs. 42 losses), as is the $-0.81\text{ pp}$ APFD loss vs. `recently_failed` ($p_{\text{adj}} = 0.016$).
+- **`HikariCP`** *(development project, outside the Holm family)*: `p_r_c` improves APFDc by $+19.27\text{ pp}$ over `p_only` ($p = 4.14 \times 10^{-3}$, $A_{12} = 0.72$ large), but APFD falls by $18.35\text{ pp}$ to `48.04%`, below `random` (`50.02%`). Six of its 32 test jobs have at least half of their test classes failing.
 
-### $R$-Component Breakdown & Language-Neutral Parity
+#### Multiple-Comparison Correction (Holm–Bonferroni)
+
+The headline family covers every comparison of `p_r`, `p_c`, and `p_r_c` against `p_only` and `recently_failed` on APFD, APFDc, and TTFF for the three main projects (failing jobs): $3 \times 2 \times 3 \times 3 = 54$ paired Wilcoxon tests from `results/e2_ablation_stats.csv`, which holds 384 tests in total. The adjusted values are computed by `scripts/report_tables.py` (→ `results/e2_holm_and_naming.csv`). Of the 14 comparisons with raw $p < 0.05$, five survive Holm correction:
+
+| Project | Metric | Ranker | Baseline | Mean Δ | Wins / Losses | Raw $p$ | Holm $p_{\text{adj}}$ |
+|---|---|---|---|---:|---:|---:|---:|
+| `okhttp` | APFD | `p_r_c` | `p_only` | −1.82 pp | 5 / 42 | $4.18 \times 10^{-8}$ | $2.25 \times 10^{-6}$ |
+| `okhttp` | APFD | `p_c` | `p_only` | −1.21 pp | 3 / 27 | $3.79 \times 10^{-6}$ | $2.01 \times 10^{-4}$ |
+| `cloudify` | APFD | `p_r` | `p_only` | +2.97 pp | 32 / 11 | $3.17 \times 10^{-5}$ | $1.65 \times 10^{-3}$ |
+| `cloudify` | APFD | `p_r_c` | `p_only` | +2.93 pp | 32 / 12 | $4.00 \times 10^{-5}$ | $2.04 \times 10^{-3}$ |
+| `okhttp` | APFD | `p_r_c` | `recently_failed` | −0.81 pp | 23 / 67 | $3.13 \times 10^{-4}$ | $1.57 \times 10^{-2}$ |
+
+The only gains that survive correction are the `cloudify` APFD gains from adding $R$. The other three surviving results are APFD losses on `okhttp` when cost is added, the position-versus-time trade-off discussed in §6.2. After correction, no fusion arm significantly outperforms `recently_failed` on any main project. In particular, `p_r_c`'s `titan` TTFF reduction versus `recently_failed` ($-215.4\text{ s}$ on average) is not significant ($p = 0.73$; shorter TTFF on 36 jobs, longer on 32).
+
+**Offenders (new regressions).** Adding $R$ does not help on the offender subset of the main projects (`results/e2_ablation.csv`, `results/e2_ablation_stats.csv`): on `cloudify`, `p_r` lowers offender APFD from `98.93%` to `98.56%` (0 wins, 9 losses, raw $p = 0.0039$); on `okhttp`, `p_r_c` is worse than `p_only` on 17 of the 18 offender jobs where they differ; and on `titan`, `recently_failed` leads every model arm (`89.96%` vs. ≈`79.7%` APFD, `87.98%` vs. ≈`68.3%` APFDc). Only `HikariCP` shows an offender gain for `p_r` ($+4.8\text{ pp}$, raw $p = 0.0078$).
+
+### $R$-Component Breakdown & Optional Naming Rules
 Comparing language-neutral `p_r` against `p_r_naming` (`configs/naming/java.yaml` enabled) and individual $R$ components (`results/e2_ablation.csv`):
 
 | Project | `p_r` (lang-neutral) APFD / APFDc | `p_r_naming` (Java) APFD / APFDc | Strongest Individual $R$ Signal |
@@ -118,7 +134,7 @@ Comparing language-neutral `p_r` against `p_r_naming` (`configs/naming/java.yaml
 | `titan` | **77.75% / 70.98%** | **77.75% / 70.98%** | `p_r_path` (78.27% APFD / 73.23% APFDc) |
 | `HikariCP` | **69.54% / 65.19%** | 69.47% / 64.96% | `p_r_co_change` (75.44% APFD / 68.00% APFDc) |
 
-Across every project, language-neutral $R$ matches or slightly exceeds Java-specific regex heuristics ($\le 0.04\text{ pp}$ difference), confirming that repository-native signals eliminate the need for language-specific rules.
+Adding the optional Java naming rules (`p_r_naming`) changes APFD/APFDc by at most `0.23 pp` (`≤ 0.11 pp` on the three main projects: `okhttp` `0.05` / `0.11 pp`, `cloudify` `0.04` / `0.00 pp`, `titan` `0.00` / `0.00 pp`; `HikariCP` `0.07` / `0.23 pp`). The rules rarely fire on RTPTorrent: re-applying `configs/naming/java.yaml` to the test-split runs with the same `TestChange` component E2 uses (`scripts/report_tables.py` → `results/e2_holm_and_naming.csv`), `name_match` is non-zero on only `0.34–1.81%` of runs, and on `0/164` failing runs on `titan`, `1/219` on `okhttp`, and `8/159` on `cloudify` (`2/134` on `HikariCP`). The small difference therefore shows that the language-neutral components do not rely on naming rules in these Java projects; it does not by itself show that $R$ generalizes to other languages. The table also shows that the equal-weight four-component mean is not always the strongest form of $R$: a single component beats it on `okhttp` APFDc (`co_change`), `titan` (`path_sim`), and `HikariCP` (`co_change`), and only on `cloudify` does the combination beat every component (§6.1).
 
 ![E2 Signal Ablation Across Projects](figures/e2_ablation.png)
 *Figure 5.1: Comparison of `recently_failed`, `p_only`, `p_r` (language-neutral), `p_r_naming` (Java rules), `p_c`, and `p_r_c` on APFDc (%) and mean TTFF (s) (`report/figures/e2_ablation.png`).*
@@ -151,6 +167,8 @@ Aggregating across all three Gate 1 projects (`results/e6_macro_summary.csv`):
 | `p_r_c` | 88.83 | **84.22** | **170.1** | 79.7 | 4.67 | **3.00** |
 | `optimal` *(ceiling)* | 98.42 | 96.04 | 38.9 | 97.2 | 1.00 | 1.00 |
 
+On macro APFDc, `p_r_c` (`84.22%`) and `recently_failed` (`84.18%`) are at parity (`0.04 pp`), and `recently_failed` keeps the best non-oracle macro R@25% (`82.4%`). Every history-based arm clearly outperforms `original` (`29.08%` APFD, `826.6 s` TTFF) and `random` (`50.36%` APFD). Macro TTFF is dominated by `titan`, whose per-job TTFFs are more than an order of magnitude larger than those of `okhttp` and `cloudify`, so the `p_r_c` TTFF lead mostly reflects `titan`, where it is not statistically significant (§5.3).
+
 ---
 
 ## 5.5 Fail-Fast CI Time, Runner Spend, and $\text{CO}_2$ Savings (E7)
@@ -169,7 +187,9 @@ Charging per-job scoring latency (`mean_latency_ms`) plus measured XGBoost retra
 | | `p_only` | 2,325.1 | 258.5 | 0.02 | 2,325.1 | \$18.60 / \$37.20 / \$74.40 | 0.1163 / 0.6627 / 1.6741 | 0.000% |
 | | `p_r_c` | **2,339.5** | **272.8** | 0.03 | **2,339.4** | **\$18.72 / \$37.43 / \$74.86** | **0.1170 / 0.6667 / 1.6844** | 0.000% |
 
-Across all `6,006` test-split jobs (`440` failing), `p_r_c` saves **2,687.8 net runner-minutes** (`~44.8` runner-hours, `\$21.50–\$86.01`, `0.1344–1.9352 kg CO₂e`) over the original CI order and **+284.3 gross runner-minutes** (`~4.7` hours) over `recently_failed`, while incurring only **`1.68 min`** total ranker overhead. Break-even failure rates (`0.0002%–0.046%`) lie two to five orders of magnitude below observed failure rates (`5.90%–18.45%`).
+Across all `6,006` test-split jobs (`440` failing), `p_r_c` saves **2,687.8 net runner-minutes** (`~44.8` runner-hours, `$21.50–$86.01`, `0.1344–1.9352 kg CO₂e`) over the original CI order and **+284.3 gross runner-minutes** (`~4.7` hours) over `recently_failed`, while incurring only **`1.68 min`** total ranker overhead. Break-even failure rates (`0.0002%–0.046%`) lie two to five orders of magnitude below observed failure rates (`5.90%–18.45%`).
+
+**Attribution.** Almost all of this saving comes from reordering by failure history rather than from $R$ and $C$: `p_only` alone nets `2,669.9` minutes (`99.3%` of `p_r_c`'s `2,687.8`), and the non-ML `recently_failed` heuristic nets `2,405.1` minutes (`89.5%`). `titan`'s long-running suites contribute `87%` of `p_r_c`'s net saving (`2,339.4` minutes) and `272.8` of the `284.3` gross minutes gained over `recently_failed`; that per-job `titan` TTFF difference is not statistically significant (§5.3). All savings assume fail-fast CI, and the overhead covers model scoring and XGBoost retraining only, not the Git diff/blob preprocessing behind $R$, so the break-even rates are lower bounds (§6.3).
 
 ![E7 Net Runner-Minutes, Spend, and Carbon Savings](figures/e7_cost.png)
 *Figure 5.3: Net runner-minutes saved after overhead (`p_only` vs. `p_r_c` over `original` and `recently_failed`) and `low / mid / high` USD and $\text{kg CO}_2\text{e}$ sensitivity (`report/figures/e7_cost.png`).*
@@ -177,6 +197,8 @@ Across all `6,006` test-split jobs (`440` failing), `p_r_c` saves **2,687.8 net 
 ---
 
 ## 5.6 Qualitative Case Study (`tcp rank` CLI)
+
+Build `72150503` (`build_seq 1489`) lies in the `HikariCP` test split and is an offender job (`is_offender = True`), so it was used neither for training nor for weight tuning.
 
 Running `tcp rank --project HikariCP --build 72150503 --top 5` demonstrates end-to-end explainable prioritization using validation-tuned weights ($\alpha=1.0, \beta=2.0, \gamma=1.0, \varepsilon=0.01$) and strict `< build_seq` replay (`build_seq 1489`):
 
@@ -193,4 +215,6 @@ Job 72150503 | commit 0dbdc47f | 21 tests | 6 changed files
      5 |  -1.650 | com.zaxxer.hikari.TestPropertySetter | 8.5% fail risk, path overlap (0.50), 0.03 s
 ```
 
-In the ground-truth CI run (`test_runs.parquet`), `com.zaxxer.hikari.TestValidation` was originally positioned at `orig_index = 9` (10th in the suite) and was the failing test class. Because it had moderate historical risk (`6.9%`), direct file-change relevance (`co_change = 1.0`, `bm25_sim = 1.0`), and minimal execution cost (`0.04 s`), `p_r_c` promoted it directly to **Rank 1** with an auditable one-line explanation.
+In the ground-truth CI run (`test_runs.parquet`), `com.zaxxer.hikari.TestValidation` was originally positioned at `orig_index = 9` (10th in the suite) and was the failing test class. Because it had a moderate risk score (`0.069`), direct file-change relevance (`co_change = 1.0`, `bm25_sim = 1.0`), and minimal execution cost (`0.04 s`), `p_r_c` promoted it directly to **Rank 1** with an auditable one-line explanation. The CLI prints this $P$ value as "6.9% fail risk", but $P$ is an uncalibrated risk score (§4.3), so it should be read as `0.069` rather than as a 6.9% probability; the output above is reproduced verbatim from the frozen CLI.
+
+Ranks 2–5 all cite `path overlap (0.50–0.60)`. Every `HikariCP` test path shares the package tokens `com`, `zaxxer`, and `hikari` with the changed source files, so `path_sim` is nearly constant across the tests of this job: the label reflects the shared package prefix rather than a specific link between each test and the change.
