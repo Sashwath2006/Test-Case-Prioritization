@@ -48,7 +48,7 @@ Known from the TCPFramework study (Chojnacki & Madeyski 2026): sling's repositor
 - [x] Harness check (8 Dec, `results/e1_baselines.md`): CI order and optimal order match the published `untreated` and `optimal-failure` orders on every failing job; our recently-failed ranker lands within 2 points of the published orders. The paper's Table 3 figures do not reproduce on v1.0 (okhttp 91.7% vs 79.5%), so they are no longer a target (AGENTS.md).
 - [x] Split rule (Sashwath, 8 Dec): the 60/10/30 cuts are counted in eligible failing jobs, not builds, because failures cluster early. Test windows: 215 / 149 / 76 jobs (okhttp / cloudify / titan), validation 72 / 49 / 24; counting builds gave only 69 / 31 / 36 and 80 / 18 / 14. Whole builds and time order as before.
 - [x] `core/signals/history.py` + `tests/test_no_leakage.py` (8 Dec): 15 per-test history features from earlier builds only (counts, rate, recency, streak, last 5/10 runs, flips, fast and slow smoothed failure). The leakage test flips or removes every later build and checks the features do not move; the fast smoothed feature equals the recently-failed baseline's score
-- [x] `core/models/failure_model.py`: XGBoost P(fail), rolling retrain every 50 jobs, `scale_pos_weight` (8 Dec). Before the first fit (10 failing runs) it ranks by the recently-failed score. `core/eval/stats.py` (Wilcoxon signed-rank, A12) came forward from Phase 3 for the Gate 2 check
+- [x] `core/models/failure_model.py`: XGBoost P(fail), expanding-window retrain every 50 jobs, `scale_pos_weight` (8 Dec). Before the first fit (10 failing runs) it ranks by the recently-failed score. `core/eval/stats.py` (Wilcoxon signed-rank, A12) came forward from Phase 3 for the Gate 2 check
 - [x] E1 → `results/e1_baselines.csv` and `.md` (8 Dec, `experiments/e1_baselines.py`, about 4 minutes)
 
 **Gate 2:** P-only XGBoost beats random on APFD on all 3 projects. **Passed 8 Dec** (the Mac's run): APFD 93.9 / 94.5 / 77.6% against random's 50.0 / 49.1 / 52.0% (Wilcoxon p ≤ 5e-10, A12 0.83–0.98). Against recently-failed P-only is level, not better: mean APFD 93.9 vs 92.8, 94.5 vs 92.5, 77.6 vs 78.3, but it loses more jobs than it wins on all three (27 / 49, 12 / 24, 23 / 37; no p below 0.05) and trails on titan's validation window (73.4 vs 80.5). Whether R and C lift it above recently-failed is the question E2 answers.
@@ -85,11 +85,12 @@ Run-to-run variation: P-only's mean APFD moves by about ±0.7 points with the XG
 
 Writing starts before this phase: draft Ch 1 (introduction) and Ch 2 (literature review) in the evenings from 8 Dec, and Ch 3 (design, from ARCHITECTURE.md) during Phase 3.
 
-- [ ] Report figures built from `results/*.csv` into `report/figures/`
-- [ ] Ch 4 implementation, Ch 5 evaluation, Ch 6 discussion, threats to validity and future work (including the product roadmap)
-- [ ] Abstract rewritten with the real numbers; SDG 9, plus SDG 12/13 backed by the CO₂ result
+- [x] Report figures built from `results/*.csv` into `report/figures/` (10 Dec: E2, E4, E7)
+- [x] Ch 1 introduction, Ch 2 literature review, Ch 3 problem formulation and experimental design, with the reference list in `report/references.md` (11 Dec)
+- [x] Ch 4 implementation, Ch 5 evaluation, Ch 6 discussion, threats to validity and future work (including the product roadmap) (11 Dec, drafts)
+- [x] Abstract rewritten with the real numbers; SDG 9, plus SDG 12/13 backed by the CO₂ result (11 Dec)
 - [ ] Viva slides, about 12: problem, gap, design, E2, E4, E7, demo, limits
-- [ ] README with `make reproduce`; pinned dependencies; results CSVs committed
+- [x] README with `make reproduce`; pinned dependencies; results CSVs committed (10 Dec)
 - [ ] 3-minute recorded demo as a backup for the viva
 - [ ] Proofread and submit Sun 27 Dec
 
