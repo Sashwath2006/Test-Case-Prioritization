@@ -81,7 +81,7 @@ Phases 1–4 are complete (Gates 1–4 passed):
   - E4 (`experiments/e4_budget.py` → `results/e4_budget.{csv,md}`, `report/figures/e4_budget.png`): 15-point budget recall curves (`5%..100%`) with `0.0050 pp` parity against E2.
   - E6 (`experiments/e6_projects.py` → `results/e6_projects.{csv,md}`, `e6_macro_summary.csv`): `p_r` leads macro APFD (`90.04%`, avg rank `2.33`); `p_r_c` leads non-oracle macro APFDc (`84.22%`, avg rank `3.00`) and TTFF (`170.1 s` vs. `243.3 s` `recently_failed`, `826.6 s` `original`).
   - Explainability & CLI (`core/explain/explain.py`, `integrations/cli.py`): `tcp rank --build <id>` with one-line driver explanations, `--job`, `--top`, and `--json`, verified on `HikariCP` build `72150503` + `tests/test_explain.py` and `tests/test_cli.py`.
-  - E7 (`configs/cost.yaml`, `core/eval/budget.py`, `experiments/e7_cost.py` → `results/e7_cost.{csv,md}`): across the 3 main projects' test splits (440 failing / 6,006 total jobs), `p_r_c` saves **2,687.7 runner-minutes net** over `original` (`$21.50–$86.01`, `0.1345–1.9352 kg CO2e`) with just `1.69 min` total ML overhead and break-even fail rates `0.0002%–0.046%` (vs. observed `5.9%–18.45%`).
+  - E7 (`configs/cost.yaml`, `core/eval/budget.py`, `experiments/e7_cost.py` → `results/e7_cost.{csv,md}`): across the 3 main projects' test splits (440 failing / 6,006 total jobs), `p_r_c` saves **2,687.8 runner-minutes net** over `original` (`$21.50–$86.01`, `0.1344–1.9352 kg CO2e`) with just `1.68 min` total ML overhead and break-even fail rates `0.0002%–0.046%` (vs. observed `5.9%–18.45%`).
 
 Not done:
 

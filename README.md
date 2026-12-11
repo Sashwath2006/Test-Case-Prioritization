@@ -100,7 +100,7 @@ Evaluated on the 30% temporal test split (`split_by: eligible`, minimum 6 test c
 | | `p_r_c` | 77.06 | 70.95 | **480.1** | 60.1 | 2,339.4 | **\$37.43** | 0.6667 |
 
 - **Language-neutral `R` vs. Java naming rules (`results/e2_ablation.csv`):** Language-neutral `p_r` matches or slightly outperforms Java-specific regex naming rules on every project (`okhttp`: 94.93% vs 94.88% APFD; `cloudify`: 97.44% vs 97.48%; `titan`: 77.75% vs 77.75%).
-- **Overhead vs. savings (`results/e7_cost.csv`):** Charging per-job inference (`0.61–6.41 ms/job`) plus amortized XGBoost retraining (`0.15–0.73 s/fit`) across all `6,006` test-split jobs totals just `1.69` runner-minutes for `p_r_c`, yielding **2,687.7 net runner-minutes saved (~44.8 hours)** over the original CI order (break-even fail rate `0.0002%–0.046%` vs. observed `5.9%–18.45%`).
+- **Overhead vs. savings (`results/e7_cost.csv`):** Charging per-job inference (`0.61–6.41 ms/job`) plus amortized XGBoost retraining (`0.15–0.73 s/fit`) across all `6,006` test-split jobs totals just `1.68` runner-minutes for `p_r_c`, yielding **2,687.8 net runner-minutes saved (~44.8 hours)** over the original CI order (break-even fail rate `0.0002%–0.046%` vs. observed `5.9%–18.45%`).
 
 ## Getting started
 
