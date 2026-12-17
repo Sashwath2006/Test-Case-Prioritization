@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCP Results Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f8fafc; --card:#fff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b;
+  --blue:#2563eb; --teal:#0d9488; --violet:#7c3aed; --emerald:#059669; --amber:#d97706;
+  --blue-l:#eff6ff; --teal-l:#f0fdfa; --violet-l:#f5f3ff; --emerald-l:#f0fdf4; --amber-l:#fffbeb;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+
+/* ── header ── */
+.hdr{background:#fff;border-bottom:1px solid var(--border);padding:14px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.hdr-title{font-size:15px;font-weight:700}
+.hdr-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.hdr-badges{display:flex;gap:8px;align-items:center}
+.badge{padding:4px 10px;border-radius:4px;font-size:11px;font-weight:600;border:1px solid}
+.badge-blue{background:var(--blue-l);color:var(--blue);border-color:#bfdbfe}
+.badge-violet{background:var(--violet-l);color:var(--violet);border-color:#ddd6fe}
+.badge-teal{background:var(--teal-l);color:var(--teal);border-color:#99f6e4}
+
+/* ── layout ── */
+.body{max-width:1360px;margin:0 auto;padding:24px 32px}
+.kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.row-full{margin-bottom:16px}
+
+/* ── cards ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px}
+.sec-title{font-size:13px;font-weight:600;margin-bottom:3px}
+.sec-sub{font-size:11px;color:var(--muted);margin-bottom:16px}
+
+/* ── kpi ── */
+.kpi{padding:18px 20px;border-radius:8px;border:1px solid var(--border);position:relative;overflow:hidden;background:var(--card)}
+.kpi-stripe{position:absolute;top:0;left:0;right:0;height:3px}
+.kpi-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:10px}
+.kpi-val{font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;margin-bottom:5px}
+.kpi-desc{font-size:11px;color:var(--muted)}
+.kpi-blue{background:var(--blue-l);border-color:#bfdbfe}.kpi-blue .kpi-val{color:var(--blue)}.kpi-blue .kpi-stripe{background:var(--blue)}
+.kpi-teal{background:var(--teal-l);border-color:#99f6e4}.kpi-teal .kpi-val{color:var(--teal)}.kpi-teal .kpi-stripe{background:var(--teal)}
+.kpi-violet{background:var(--violet-l);border-color:#ddd6fe}.kpi-violet .kpi-val{color:var(--violet)}.kpi-violet .kpi-stripe{background:var(--violet)}
+.kpi-emerald{background:var(--emerald-l);border-color:#bbf7d0}.kpi-emerald .kpi-val{color:var(--emerald)}.kpi-emerald .kpi-stripe{background:var(--emerald)}
+
+/* ── formula bar ── */
+.formula-bar{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:20px 28px;display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px;flex-wrap:wrap;gap:16px}
+.formula-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#475569;margin-bottom:8px}
+.formula-eq{font-family:'JetBrains Mono',monospace;font-size:15px;color:#93c5fd;letter-spacing:.03em}
+.formula-legend{display:flex;gap:20px;flex-wrap:wrap}
+.fl-item{font-size:12px}
+.fl-sym{color:#93c5fd;font-weight:700;margin-right:4px}
+.fl-def{color:#94a3b8}
+
+/* ── charts ── */
+.ch280{position:relative;height:280px}
+.ch240{position:relative;height:240px}
+
+/* ── tables ── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.r-ours td{background:var(--blue-l);color:var(--blue);font-weight:600}
+.r-opt td{background:var(--emerald-l);color:var(--emerald);font-style:italic}
+.r-warn td{background:var(--amber-l);color:var(--amber)}
+.tbadge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;font-weight:700;margin-left:6px;vertical-align:middle}
+.tb-ours{background:var(--blue);color:#fff}
+.tb-opt{background:var(--emerald);color:#fff}
+.proj-cell{font-weight:600}
+.proj-cell small{font-size:11px;font-weight:400;color:var(--muted)}
+
+/* ── stat highlight pill ── */
+.stat-row{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.stat-pill{background:#fff;border:1px solid var(--border);border-radius:6px;padding:10px 16px;text-align:center;min-width:120px}
+.stat-pill-val{font-size:18px;font-weight:700;line-height:1}
+.stat-pill-lbl{font-size:10px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.04em}
+
+.good-num{color:var(--emerald);font-weight:600}
+
+/* ── footer ── */
+.foot{text-align:center;padding:32px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:8px}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div>
+    <div class="hdr-title">TCP Results Dashboard</div>
+    <div class="hdr-sub">Cost-Aware ML Test Case Prioritization · RTPTorrent Dataset · okhttp · cloudify · titan</div>
+  </div>
+  <div class="hdr-badges">
+    <span class="badge badge-blue">B.Tech Final Year 2026–27</span>
+    <span class="badge badge-violet">AI &amp; Data Science</span>
+    <span class="badge badge-teal">SREC · Coimbatore</span>
+  </div>
+</header>
+
+<main class="body">
+
+  <!-- KPI STRIP -->
+  <div class="kpi-strip">
+    <div class="kpi kpi-blue">
+      <div class="kpi-stripe"></div>
+      <div class="kpi-label">Best APFD (okhttp · p_r)</div>
+      <div class="kpi-val">94.9%</div>
+      <div class="kpi-desc">+44.9 pp over random · 215 CI jobs</div>
+    </div>
+    <div class="kpi kpi-teal">
+      <div class="kpi-stripe"></div>
+      <div class="kpi-label">Budget Recall @25% (p_r_c)</div>
+      <div class="kpi-val">89.8%</div>
+      <div class="kpi-desc">89.8% of failures with 25% test time</div>
+    </div>
+    <div class="kpi kpi-violet">
+      <div class="kpi-stripe"></div>
+      <div class="kpi-label">Wilcoxon p-value (okhttp)</div>
+      <div class="kpi-val">1.3e⁻³⁵</div>
+      <div class="kpi-desc">p_only vs random · statistically decisive</div>
+    </div>
+    <div class="kpi kpi-emerald">
+      <div class="kpi-stripe"></div>
+      <div class="kpi-label">Effect Size A12 (okhttp)</div>
+      <div class="kpi-val">0.97</div>
+      <div class="kpi-desc">Large · P(TCP beats random) = 97%</div>
+    </div>
+  </div>
+
+  <!-- FORMULA BAR -->
+  <div class="formula-bar">
+    <div>
+      <div class="formula-label">Fusion Score Formula</div>
+      <div class="formula-eq">score(t) = &alpha;&thinsp;&middot;&thinsp;log P(t) + &beta;&thinsp;&middot;&thinsp;log(&epsilon; + R(t)) &minus; &gamma;&thinsp;&middot;&thinsp;log C(t)</div>
+    </div>
+    <div class="formula-legend">
+      <div class="fl-item"><span class="fl-sym">P(t)</span><span class="fl-def">XGBoost failure probability</span></div>
+      <div class="fl-item"><span class="fl-sym">R(t)</span><span class="fl-def">BM25 change relevance</span></div>
+      <div class="fl-item"><span class="fl-sym">C(t)</span><span class="fl-def">Execution cost (EWMA)</span></div>
+      <div class="fl-item"><span class="fl-sym">&alpha;,&beta;,&gamma;</span><span class="fl-def">Grid-searched on validation split</span></div>
+      <div class="fl-item"><span class="fl-sym">&epsilon;</span><span class="fl-def">1e-4 (smoothing)</span></div>
+    </div>
+  </div>
+
+  <!-- ROW 1: E1 + E4 -->
+  <div class="row2">
+    <div class="card">
+      <div class="sec-title">E1 — APFD Comparison · okhttp (215 failing jobs)</div>
+      <div class="sec-sub">Average Percentage Faults Detected · higher is better · optimal ceiling = 98.89%</div>
+      <div class="ch280"><canvas id="cE1"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="sec-title">E4 — Failure Recall by Time Budget · okhttp</div>
+      <div class="sec-sub">% of failures surfaced within X% of total suite time · higher &amp; left-shifted is better</div>
+      <div class="ch280"><canvas id="cE4"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ROW 2: E2 ablation + TTFF -->
+  <div class="row2">
+    <div class="card">
+      <div class="sec-title">E2 — Signal Ablation · okhttp</div>
+      <div class="sec-sub">APFD of each signal combo · shows each component's contribution</div>
+      <div class="ch240"><canvas id="cE2"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="sec-title">TTFF — Time to First Failure · okhttp</div>
+      <div class="sec-sub">Mean seconds to surface the first failing test · lower is better</div>
+      <div class="ch240"><canvas id="cTTFF"></canvas></div>
+    </div>
+  </div>
+
+  <!-- E2 Detailed Ablation across all projects -->
+  <div class="card row-full">
+    <div class="sec-title">E2 — Signal Ablation · All Projects (Failing Jobs, Test Split)</div>
+    <div class="sec-sub">Each row shows what happens when signals are added one by one. Weights tuned on validation only. Latency = p95 inference per job.</div>
+    <div class="stat-row">
+      <div class="stat-pill"><div class="stat-pill-val" style="color:var(--blue)">+1.07 pp</div><div class="stat-pill-lbl">p_r vs p_only APFD (okhttp)</div></div>
+      <div class="stat-pill"><div class="stat-pill-val" style="color:var(--teal)">+2.97 pp</div><div class="stat-pill-lbl">p_r vs p_only APFD (cloudify)</div></div>
+      <div class="stat-pill"><div class="stat-pill-val" style="color:var(--violet)">+1.08 pp</div><div class="stat-pill-lbl">p_r_c vs p_r APFDc (okhttp)</div></div>
+      <div class="stat-pill"><div class="stat-pill-val" style="color:var(--emerald)">21.8 ms</div><div class="stat-pill-lbl">p_r_c p95 latency (okhttp)</div></div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Project</th><th>Ranker</th>
+            <th>APFD %</th><th>APFDc %</th><th>TTFF s</th>
+            <th>R@10%</th><th>R@25%</th><th>R@50%</th>
+            <th>p95 ms</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- okhttp -->
+          <tr><td class="proj-cell" rowspan="6" style="vertical-align:top;padding-top:14px">okhttp<br><small>215 jobs</small></td>
+              <td>recently_failed</td><td>92.9</td><td>87.6</td><td>21.5</td><td>20.9</td><td>88.1</td><td>93.0</td><td class="good-num">0.02</td></tr>
+          <tr><td>p_only</td><td>93.9</td><td>88.0</td><td>20.6</td><td>20.0</td><td>88.4</td><td>94.9</td><td class="good-num">0.33</td></tr>
+          <tr class="r-ours"><td>p_r <span class="tbadge tb-ours">+R</span></td><td>94.9</td><td>87.3</td><td>21.3</td><td>17.2</td><td>86.0</td><td>94.4</td><td>3.24</td></tr>
+          <tr><td>p_c <span class="tbadge" style="background:var(--teal);color:#fff">+C</span></td><td>92.7</td><td>88.5</td><td>20.1</td><td>20.9</td><td>89.3</td><td>95.3</td><td>0.97</td></tr>
+          <tr class="r-ours"><td>p_r_c <span class="tbadge tb-ours">FULL</span></td><td>92.0</td><td><strong>88.7</strong></td><td><strong>20.0</strong></td><td>20.5</td><td><strong>89.8</strong></td><td><strong>95.8</strong></td><td>21.8</td></tr>
+          <tr class="r-opt"><td>optimal (ceiling)</td><td>98.9</td><td>95.2</td><td>12.1</td><td>34.4</td><td>99.5</td><td>100.0</td><td>—</td></tr>
+          <!-- cloudify -->
+          <tr><td class="proj-cell" rowspan="6" style="vertical-align:top;padding-top:14px">cloudify<br><small>149 jobs</small></td>
+              <td>recently_failed</td><td>92.5</td><td>88.8</td><td>12.8</td><td>72.5</td><td>85.2</td><td>87.9</td><td class="good-num">0.02</td></tr>
+          <tr><td>p_only</td><td>94.5</td><td>91.9</td><td>11.0</td><td>71.8</td><td>88.3</td><td>90.9</td><td class="good-num">0.36</td></tr>
+          <tr class="r-ours"><td>p_r <span class="tbadge tb-ours">+R</span></td><td><strong>97.4</strong></td><td><strong>93.1</strong></td><td><strong>10.3</strong></td><td>74.2</td><td><strong>89.3</strong></td><td>91.3</td><td>2.61</td></tr>
+          <tr><td>p_c <span class="tbadge" style="background:var(--teal);color:#fff">+C</span></td><td>94.4</td><td>91.9</td><td>11.0</td><td>71.8</td><td>88.3</td><td>90.9</td><td>0.40</td></tr>
+          <tr class="r-ours"><td>p_r_c <span class="tbadge tb-ours">FULL</span></td><td>97.4</td><td>93.1</td><td>10.3</td><td>74.2</td><td>89.3</td><td>91.3</td><td>2.42</td></tr>
+          <tr class="r-opt"><td>optimal (ceiling)</td><td>99.0</td><td>96.0</td><td>7.5</td><td>81.9</td><td>94.6</td><td>95.3</td><td>—</td></tr>
+          <!-- titan -->
+          <tr><td class="proj-cell" rowspan="6" style="vertical-align:top;padding-top:14px">titan<br><small>76 jobs</small></td>
+              <td>recently_failed</td><td>78.3</td><td>76.2</td><td>695.5</td><td>45.4</td><td>73.9</td><td>79.6</td><td class="good-num">0.02</td></tr>
+          <tr><td>p_only</td><td>77.6</td><td>70.8</td><td>491.4</td><td>43.0</td><td>60.1</td><td>70.8</td><td class="good-num">0.31</td></tr>
+          <tr class="r-ours"><td>p_r <span class="tbadge tb-ours">+R</span></td><td>77.8</td><td>71.0</td><td><strong>480.1</strong></td><td>43.0</td><td>60.1</td><td>70.8</td><td>2.37</td></tr>
+          <tr><td>p_c <span class="tbadge" style="background:var(--teal);color:#fff">+C</span></td><td>77.1</td><td>70.9</td><td>491.8</td><td>43.0</td><td>60.1</td><td>70.8</td><td>0.34</td></tr>
+          <tr class="r-ours"><td>p_r_c <span class="tbadge tb-ours">FULL</span></td><td>77.1</td><td>71.0</td><td>480.1</td><td>43.0</td><td>60.1</td><td>70.8</td><td>2.44</td></tr>
+          <tr class="r-opt"><td>optimal (ceiling)</td><td>97.4</td><td>96.9</td><td>97.1</td><td>82.2</td><td>97.4</td><td>98.7</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- E4 Budget Recall Table all projects -->
+  <div class="card row-full">
+    <div class="sec-title">E4 — Failure Recall by Time Budget · All Projects</div>
+    <div class="sec-sub">What % of failing tests do you catch if CI stops at X% of total suite time? Higher = bugs found earlier with fewer resources.</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Project</th><th>Ranker</th><th>R@10%</th><th>R@25%</th><th>R@50%</th><th>AUC 5–100%</th></tr>
+        </thead>
+        <tbody>
+          <!-- okhttp -->
+          <tr><td class="proj-cell" rowspan="7" style="vertical-align:top;padding-top:14px">okhttp</td>
+              <td>original CI</td><td>0.0</td><td class="r-warn">10.2</td><td>68.8</td><td>53.6</td></tr>
+          <tr><td>random</td><td>4.7</td><td>25.0</td><td>46.6</td><td>47.7</td></tr>
+          <tr><td>recently_failed</td><td>20.9</td><td>88.1</td><td>93.0</td><td>86.2</td></tr>
+          <tr><td>p_only</td><td>20.0</td><td>88.4</td><td>94.9</td><td>86.6</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)</td><td>20.5</td><td><strong>89.8</strong></td><td><strong>95.8</strong></td><td><strong>87.3</strong></td></tr>
+          <tr class="r-opt"><td>optimal (ceiling)</td><td>34.4</td><td>99.5</td><td>100.0</td><td>93.8</td></tr>
+          <tr><td colspan="6" style="border-bottom:2px solid var(--border)"></td></tr>
+          <!-- cloudify -->
+          <tr><td class="proj-cell" rowspan="7" style="vertical-align:top;padding-top:14px">cloudify</td>
+              <td>original CI</td><td>0.0</td><td class="r-warn">0.0</td><td>2.0</td><td>11.3</td></tr>
+          <tr><td>random</td><td>11.0</td><td>26.9</td><td>44.0</td><td>47.2</td></tr>
+          <tr><td>recently_failed</td><td>72.5</td><td>85.2</td><td>87.9</td><td>87.6</td></tr>
+          <tr><td>p_only</td><td>71.8</td><td>88.3</td><td>90.9</td><td>90.8</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)</td><td><strong>74.2</strong></td><td><strong>89.3</strong></td><td>91.3</td><td>91.9</td></tr>
+          <tr class="r-opt"><td>optimal (ceiling)</td><td>81.9</td><td>94.6</td><td>95.3</td><td>94.9</td></tr>
+          <tr><td colspan="6" style="border-bottom:2px solid var(--border)"></td></tr>
+          <!-- titan -->
+          <tr><td class="proj-cell" rowspan="6" style="vertical-align:top;padding-top:14px">titan</td>
+              <td>original CI</td><td>0.0</td><td class="r-warn">3.9</td><td>14.3</td><td>21.3</td></tr>
+          <tr><td>random</td><td>12.2</td><td>28.1</td><td>49.8</td><td>52.1</td></tr>
+          <tr><td>recently_failed</td><td>45.4</td><td>73.9</td><td>79.6</td><td>76.6</td></tr>
+          <tr><td>p_only</td><td>43.0</td><td>60.1</td><td>70.8</td><td>70.8</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)</td><td>43.0</td><td>60.1</td><td>70.8</td><td>71.1</td></tr>
+          <tr class="r-opt"><td>optimal (ceiling)</td><td>82.2</td><td>97.4</td><td>98.7</td><td>96.7</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- E6 Cross-Project Table -->
+  <div class="card row-full">
+    <div class="sec-title">E6 — Cross-Project Generalization (Failing Jobs)</div>
+    <div class="sec-sub">3 real OSS projects from RTPTorrent · shows the system works across codebases, not just one</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ranker</th>
+            <th>okhttp APFD%</th><th>cloudify APFD%</th><th>titan APFD%</th>
+            <th>Macro APFD%</th><th>Macro TTFF (s)</th><th>Macro R@25%</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Original CI Order</td><td>55.1</td><td>15.0</td><td>17.1</td><td>29.1</td><td>826.6</td><td>4.7%</td></tr>
+          <tr><td>Random</td><td>50.0</td><td>49.1</td><td>52.0</td><td>50.4</td><td>482.9</td><td>26.6%</td></tr>
+          <tr class="r-warn"><td>Matrix-Naive (prior work)</td><td>79.3</td><td>73.6</td><td>42.0</td><td>65.0</td><td>604.1</td><td>55.7%</td></tr>
+          <tr><td>Recently-Failed</td><td>92.85</td><td>92.49</td><td>78.26</td><td>87.9</td><td>243.3</td><td>82.4%</td></tr>
+          <tr class="r-ours"><td>p_only (ours)<span class="tbadge tb-ours">TCP</span></td><td>93.85</td><td>94.47</td><td>77.64</td><td>88.65</td><td>174.3</td><td>78.9%</td></tr>
+          <tr class="r-ours"><td>p_r (ours)<span class="tbadge tb-ours">TCP</span></td><td>94.93</td><td>97.44</td><td>77.75</td><td>90.04</td><td>170.6</td><td>78.5%</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)<span class="tbadge tb-ours">TCP</span></td><td>92.04</td><td>97.40</td><td>77.06</td><td>88.83</td><td>170.1</td><td>79.7%</td></tr>
+          <tr class="r-opt"><td>Optimal (theoretical ceiling)<span class="tbadge tb-opt">CEILING</span></td><td>98.89</td><td>98.97</td><td>97.40</td><td>98.42</td><td>38.9</td><td>97.2%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- E7 CI Cost Table -->
+  <div class="card row-full">
+    <div class="sec-title">E7 — CI Cost &amp; Time Savings (Net vs Original CI Order)</div>
+    <div class="sec-sub">XGBoost inference overhead deducted · Mid scenario: $0.016/min · 45 W · 380 gCO₂e/kWh</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Project</th><th>Ranker</th><th>Net Time Saved (min)</th><th>USD Saved (mid)</th><th>CO₂ Saved (gCO₂e)</th><th>Break-Even Fail %</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="proj-cell" rowspan="3" style="vertical-align:top;padding-top:14px">okhttp<br><small>215 failing / 3070 jobs</small></td>
+            <td>Recently-Failed</td><td>144.6</td><td>$2.31</td><td>41.2</td><td>0.000%</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)<span class="tbadge tb-ours">TCP</span></td><td>149.0</td><td>$2.38</td><td>42.5</td><td>0.046%</td></tr>
+          <tr class="r-opt"><td>Optimal (ceiling)</td><td>178.3</td><td>$2.85</td><td>50.8</td><td>—</td></tr>
+
+          <tr><td class="proj-cell" rowspan="3" style="vertical-align:top;padding-top:14px">cloudify<br><small>149 failing / 2524 jobs</small></td>
+            <td>Recently-Failed</td><td>193.8</td><td>$3.10</td><td>55.2</td><td>0.000%</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)<span class="tbadge tb-ours">TCP</span></td><td>199.3</td><td>$3.19</td><td>56.8</td><td>0.019%</td></tr>
+          <tr class="r-opt"><td>Optimal (ceiling)</td><td>206.8</td><td>$3.31</td><td>58.9</td><td>—</td></tr>
+
+          <tr><td class="proj-cell" rowspan="3" style="vertical-align:top;padding-top:14px">titan<br><small>76 failing / 412 jobs</small></td>
+            <td>Recently-Failed</td><td>2066.7</td><td>$33.07</td><td>589.0</td><td>0.000%</td></tr>
+          <tr class="r-ours"><td>p_r_c (ours)<span class="tbadge tb-ours">TCP</span></td><td>2339.4</td><td>$37.43</td><td>666.7</td><td>0.000%</td></tr>
+          <tr class="r-opt"><td>Optimal (ceiling)</td><td>2824.6</td><td>$45.19</td><td>805.0</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer class="foot">
+  TCP Results Dashboard · Cost-Aware ML Test Case Prioritization · B.Tech AI &amp; Data Science · SREC 2026–27 ·
+  Dataset: RTPTorrent (okhttp 215, cloudify 149, titan 76 failing jobs) · All numbers from experimental results.
+</footer>
+
+<script>
+// ── CHART DEFAULTS ──
+Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+Chart.defaults.color = '#64748b';
+
+// ── E1: APFD comparison ──
+new Chart(document.getElementById('cE1'), {
+  type: 'bar',
+  data: {
+    labels: ['Original CI', 'Random', 'Matrix-Naive', 'Recently-Failed', 'p_only', 'p_r', 'p_r_c', 'Optimal'],
+    datasets: [{
+      label: 'APFD %',
+      data:   [55.1,        50.0,     79.3,           92.85,             93.85,    94.93, 92.04,   98.89],
+      backgroundColor: ['#cbd5e1','#94a3b8','#fde68a','#f59e0b','#60a5fa','#2563eb','#1d4ed8','#10b981'],
+      borderRadius: 4, borderWidth: 0,
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => ' APFD: ' + c.raw + '%' } }
+    },
+    scales: {
+      x: { min: 0, max: 100, grid: { color: '#f1f5f9' }, ticks: { font:{size:11}, callback: v => v+'%' } },
+      y: { grid: { display: false }, ticks: { font:{size:11}, color:'#374151' } }
+    }
+  }
+});
+
+// ── E4: Budget recall curve ──
+new Chart(document.getElementById('cE4'), {
+  type: 'line',
+  data: {
+    labels: ['10% budget', '25% budget', '50% budget'],
+    datasets: [
+      { label: 'p_r_c (ours)',     data:[20.5, 89.8, 95.8], borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,.1)',  borderWidth:2.5, pointRadius:5, pointBackgroundColor:'#2563eb', fill:true,  tension:.35 },
+      { label: 'Recently-Failed',  data:[20.9, 88.1, 93.0], borderColor:'#f59e0b', backgroundColor:'transparent',         borderWidth:2,   pointRadius:4, pointBackgroundColor:'#f59e0b', fill:false, tension:.35, borderDash:[5,3] },
+      { label: 'Random',           data:[4.7,  25.0, 46.6], borderColor:'#cbd5e1', backgroundColor:'transparent',         borderWidth:1.5, pointRadius:3,                                fill:false, tension:.35, borderDash:[2,2] },
+      { label: 'Optimal (ceiling)',data:[34.4, 99.5,100.0], borderColor:'#10b981', backgroundColor:'transparent',         borderWidth:1.5, pointRadius:3, pointBackgroundColor:'#10b981',fill:false, tension:.35, borderDash:[6,3] },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position:'bottom', labels:{ font:{size:11}, boxWidth:24, padding:12 } },
+      tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + c.raw + '%' } }
+    },
+    scales: {
+      y: { min:0, max:100, grid:{color:'#f1f5f9'}, ticks:{ font:{size:11}, callback: v => v+'%' } },
+      x: { grid:{color:'#f1f5f9'}, ticks:{ font:{size:11} } }
+    }
+  }
+});
+
+// ── E2: Ablation ──
+new Chart(document.getElementById('cE2'), {
+  type: 'bar',
+  data: {
+    labels: ['p_only', 'p_r', 'p_c', 'p_r_c', 'Recently-Failed', 'Optimal'],
+    datasets: [{
+      label: 'APFD %',
+      data:   [93.85,   94.93, 92.65, 92.04,   92.85,             98.89],
+      backgroundColor: ['#60a5fa','#2563eb','#93c5fd','#1d4ed8','#f59e0b','#10b981'],
+      borderRadius: 4, borderWidth: 0,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => ' APFD: ' + c.raw + '%' } }
+    },
+    scales: {
+      y: { min:88, max:100, grid:{color:'#f1f5f9'}, ticks:{ font:{size:11}, callback: v => v+'%' } },
+      x: { grid:{display:false}, ticks:{ font:{size:10}, color:'#374151' } }
+    }
+  }
+});
+
+// ── TTFF ──
+new Chart(document.getElementById('cTTFF'), {
+  type: 'bar',
+  data: {
+    labels: ['Original', 'Random', 'Recently-Failed', 'p_only', 'p_r', 'p_r_c', 'Optimal'],
+    datasets: [{
+      label: 'TTFF (s)',
+      data:   [61.8,      69.0,    21.5,              20.6,     21.3,   20.0,    12.1],
+      backgroundColor: ['#cbd5e1','#94a3b8','#f59e0b','#60a5fa','#3b82f6','#2563eb','#10b981'],
+      borderRadius: 4, borderWidth: 0,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => ' TTFF: ' + c.raw + 's' } }
+    },
+    scales: {
+      y: { min:0, grid:{color:'#f1f5f9'}, ticks:{ font:{size:11}, callback: v => v+'s' } },
+      x: { grid:{display:false}, ticks:{ font:{size:10}, color:'#374151' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
