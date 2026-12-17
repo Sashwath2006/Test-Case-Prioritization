@@ -24,6 +24,9 @@ dev = ["pytest==8.3.3", "ruff==0.16.9"]
 [project.scripts]
 tcp = "tcp.integrations.cli:main"
 
+[project.entry-points."pytest11"]
+tcp = "tcp.integrations.runners.pytest_plugin"
+
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
