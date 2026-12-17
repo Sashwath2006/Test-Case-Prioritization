@@ -1,0 +1,122 @@
+name: TCP Test Prioritization
+description: >
+  Rank your test suite so the most likely-to-fail tests run first.
+  Uses CI history to learn which tests fail together and how much they cost.
+  Zero code changes required — drop in and start saving CI time on day 1.
+
+branding:
+  icon: zap
+  color: blue
+
+inputs:
+  reports-dir:
+    description: >
+      Directory containing JUnit XML test reports from the last completed run.
+      These are used to update the history before ranking the next run.
+    required: false
+    default: "test-results/"
+
+  report-format:
+    description: "Report format: junit (default), pytest-json, or csv"
+    required: false
+    default: "junit"
+
+  history-dir:
+    description: "Directory where TCP stores its history (should be cached across runs)"
+    required: false
+    default: ".tcp"
+
+  output-file:
+    description: "File to write the ranked test list (one test per line)"
+    required: false
+    default: ".tcp-ranked-tests"
+
+  output-format:
+    description: "Output format: paths (default), json, text, pytest"
+    required: false
+    default: "paths"
+
+  commit:
+    description: "Git commit SHA being tested (auto-detected if not provided)"
+    required: false
+    default: ""
+
+  auto-git:
+    description: "Auto-detect commit SHA and changed files from git"
+    required: false
+    default: "true"
+
+  python-version:
+    description: "Python version to use (must be >=3.11)"
+    required: false
+    default: "3.11"
+
+outputs:
+  ranked-tests:
+    description: "Path to the file containing the ranked test list"
+    value: ${{ steps.rank.outputs.ranked-file }}
+
+  test-count:
+    description: "Number of tests ranked"
+    value: ${{ steps.rank.outputs.test-count }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install tcp
+      shell: bash
+      run: |
+        pip install --quiet tcp-prioritize || pip install --quiet -e .
+
+    - name: Rank tests
+      id: rank
+      shell: bash
+      run: |
+        REPORTS="${{ inputs.reports-dir }}"
+        HISTORY="${{ inputs.history-dir }}"
+        OUTPUT="${{ inputs.output-file }}"
+        FMT="${{ inputs.output-format }}"
+        RFMT="${{ inputs.report-format }}"
+        COMMIT="${{ inputs.commit }}"
+        AUTO_GIT="${{ inputs.auto-git }}"
+
+        # Build the auto-git flag
+        GITFLAG=""
+        if [ "$AUTO_GIT" = "true" ]; then
+          GITFLAG="--auto-git"
+        fi
+
+        # Build the commit flag
+        COMMITFLAG=""
+        if [ -n "$COMMIT" ]; then
+          COMMITFLAG="--commit $COMMIT"
+        fi
+
+        # Run ranking (also ingests last run's reports into history)
+        if [ -d "$REPORTS" ] || [ -f "$REPORTS" ]; then
+          tcp rank \
+            --reports "$REPORTS" \
+            --report-format "$RFMT" \
+            --history-dir "$HISTORY" \
+            --output-format "$FMT" \
+            $GITFLAG $COMMITFLAG \
+            > "$OUTPUT"
+        else
+          echo "No reports found at $REPORTS — skipping observe step, ranking from history"
+          tcp rank \
+            --reports /dev/null \
+            --history-dir "$HISTORY" \
+            --output-format "$FMT" \
+            $GITFLAG $COMMITFLAG \
+            > "$OUTPUT" 2>/dev/null || true
+        fi
+
+        COUNT=$(wc -l < "$OUTPUT" | tr -d ' ')
+        echo "ranked-file=$OUTPUT" >> "$GITHUB_OUTPUT"
+        echo "test-count=$COUNT" >> "$GITHUB_OUTPUT"
+        echo "TCP ranked $COUNT tests → $OUTPUT"
