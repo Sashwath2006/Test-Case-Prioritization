@@ -4,7 +4,7 @@
 
 Continuous integration runs every test on every commit. When a large suite hides the failing test near the end, developers wait — and every run burns money and energy needlessly. TCP ranks tests by failure probability × change relevance ÷ execution cost so the most informative tests always run first.
 
-Evaluated on **4.1 GB of real CI history** from [RTPTorrent](https://doi.org/10.5281/zenodo.3712290) across three OSS projects (6,006 test jobs). **94.9% APFD** · **44.8 hours** of CI time recovered · statistically decisive (Wilcoxon p = 1.3×10⁻³⁵, A12 = 0.97).
+Evaluated on **4.1 GB of real CI history** from [RTPTorrent](https://doi.org/10.5281/zenodo.3712290) across three OSS projects (6,006 test jobs). **94.9% APFD** on okhttp · **44.8 hours** of CI time recovered under fail-fast CI · far ahead of random order (Wilcoxon p = 1.3×10⁻³⁵, A12 = 0.97 on okhttp) and on par with the recently-failed heuristic (macro APFDc 84.22% vs 84.18%).
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@ Evaluated on **4.1 GB of real CI history** from [RTPTorrent](https://doi.org/10.
 | **APFDc** (okhttp · `p_r_c`) | **88.7%** — cost-weighted |
 | **Recall @ 25% budget** | **89.8%** of failures with ¼ of suite time |
 | **Net CI time saved** | **44.8 hours** across 6,006 jobs |
-| **Cost saved (mid scenario)** | **~$72.68** · 0.72 kg CO₂e |
+| **Cost saved (mid scenario)** | **$43.00** · 0.77 kg CO₂e under fail-fast CI |
 | **Ranker overhead** | **1.68 runner-minutes** total |
 | **Wilcoxon p-value** | **1.3×10⁻³⁵** vs random (okhttp) |
 | **Vargha-Delaney A12** | **0.97** — large effect |
@@ -77,7 +77,7 @@ flowchart LR
 
 ## Quick Start — Any Repository (5 min)
 
-TCP works with **any CI system** and **any language** — it needs only test reports and a git history. No code changes, no instrumentation.
+TCP is designed for **any CI system** and **any language**: it needs only test reports and a git history, with no code changes or instrumentation. The thesis evaluation covers Java projects only.
 
 ### 1. Install
 
@@ -328,21 +328,22 @@ Statistical significance (p_only vs random, okhttp):
 | | **p_r (ours)** | **97.4** | **93.1** | **10.3** | **89.3** | **199.3** | **$3.19** |
 | | **p_r_c (ours)** | 97.4 | 93.1 | 10.3 | 89.3 | 199.3 | $3.19 |
 | | optimal (ceiling) | 99.0 | 96.0 | 7.5 | 94.6 | 206.8 | $3.31 |
-| **titan** (76 jobs) | recently_failed | 78.3 | 76.2 | 695.5 | 73.9 | 2066.7 | $33.07 |
-| | **p_r (ours)** | **77.8** | **71.0** | **480.1** | 60.1 | **2339.5** | **$37.43** |
+| **titan** (76 jobs) | recently_failed | **78.3** | **76.2** | 695.5 | **73.9** | 2066.7 | $33.07 |
+| | **p_r (ours)** | 77.8 | 71.0 | **480.1** | 60.1 | **2339.5** | **$37.43** |
 | | **p_r_c (ours)** | 77.1 | 71.0 | 480.1 | 60.1 | 2339.4 | $37.43 |
 | | optimal (ceiling) | 97.4 | 96.9 | 97.1 | 97.4 | 2824.6 | $45.19 |
 
-Language-neutral `p_r` matches or slightly beats Java-specific naming rules on every project (okhttp: 94.93% vs 94.88%; cloudify: 97.44% vs 97.48%; titan: 77.75% = 77.75%).
+Adding the optional Java naming rules changes APFD by at most 0.05 points on these projects (okhttp: 94.93% without vs 94.88% with; cloudify: 97.44% vs 97.48%; titan: 77.75% both). The rules fire on only 0.34–1.81% of runs, so this shows the language-neutral signals do not depend on them; it does not show generalization to other languages. On titan, recently-failed beats every model arm on APFD and APFDc, and the TTFF lead of p_r/p_r_c is not statistically significant (p ≥ 0.73).
 
 ### E7 — CI Cost Report
 
 **Total across all three gate projects (p_r_c):**
 - Net runner-minutes saved: **2,687.8 min (44.8 hours)**
-- Net cost saved (mid scenario): **~$72.68**
-- Net CO₂ saved: **~0.72 kg CO₂e**
+- Net cost saved: **$43.00** mid scenario ($21.50–$86.01 low–high)
+- Net CO₂ saved: **0.77 kg CO₂e** mid scenario (0.13–1.94 kg low–high)
+- History does most of the work: p_only alone nets 2,669.9 min (99.3%), recently-failed 2,405.1 min; titan contributes 87%
 - Ranker overhead total: **1.68 runner-minutes** across all 6,006 test-split jobs
-- Break-even fail rate: **0.0002%–0.046%** vs observed **5.9%–18.45%** — always profitable
+- Break-even fail rate: **0.0002%–0.046%** vs observed **5.9%–18.45%**. All savings assume CI stops at the first failing test; the overhead covers scoring and retraining, not the Git preprocessing
 
 | Project | Scenario | Net min saved | Net USD | Net kg CO₂e | Break-even fail% |
 |---|---|---:|---:|---:|---:|

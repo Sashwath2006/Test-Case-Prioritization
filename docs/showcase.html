@@ -589,8 +589,8 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
         <div class="signal-var">P(t)</div>
         <div class="signal-title">Failure Probability</div>
         <div class="signal-desc">
-          XGBoost classifier trained on historical CI runs. Retrains every 50 builds
-          on a rolling window to stay current without overfitting to stale data.
+          XGBoost classifier trained on historical CI runs. Retrains every 50 jobs
+          on an expanding window (all earlier builds). Its output is a risk score, not a calibrated probability.
         </div>
         <div class="signal-detail">
           Features: EWMA fail rate &middot; consecutive_fails<br>
@@ -834,7 +834,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
     <div id="t4" class="tab-panel">
       <div class="callout">
         <strong>Cross-project macro averages</strong> across okhttp + cloudify + titan (failing jobs, test split).
-        Our ranker generalises &mdash; no fine-tuning per project needed.
+        The same code runs on every project; only the fusion weights are tuned per project, on its validation window.
       </div>
       <div style="overflow-x:auto;">
         <table class="results-table">
@@ -856,7 +856,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
     <!-- E7 -->
     <div id="t5" class="tab-panel">
       <div class="callout">
-        <strong>Fail-fast savings</strong> vs original CI order across the test window. Ranker overhead (XGBoost inference + amortised retraining) is included. Break-even is reached at &lt;0.05% fail rate &mdash; essentially always profitable.
+        <strong>Fail-fast savings</strong> vs original CI order across the test window. Ranker overhead (XGBoost inference + amortised retraining) is included. Break-even is reached at &lt;0.05% fail rate, far below the observed 5.9&ndash;18.5%. Assumes CI stops at the first failing test.
       </div>
       <div class="grid-4" style="margin-bottom:20px;">
         <div style="border:1px solid var(--rule);padding:18px 16px;text-align:center;">
@@ -881,7 +881,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
           <div style="font-family:var(--sans);font-size:1.6rem;font-weight:800;margin-bottom:4px;">&lt;0.05%</div>
           <div style="font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mid);margin-bottom:6px;">Break-even fail rate</div>
           <div style="font-size:11px;color:var(--muted);">Real-world rates: 0.2&ndash;1.4%</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:4px;">Always profitable in practice</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">Under fail-fast CI</div>
         </div>
       </div>
       <div style="font-family:var(--mono);font-size:11px;color:var(--mid);border:1px solid var(--rule);padding:12px 16px;line-height:1.9;">
@@ -1004,7 +1004,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
         <div class="beneficiary-icon">&#127970;</div>
         <div>
           <h3>Enterprise CI Teams</h3>
-          <p>Post-thesis plan: open-source as a <strong>GitHub Action + pytest plugin</strong>. Install once, get ranked test execution immediately. Break-even failure rate: &lt;0.05% &mdash; always profitable.</p>
+          <p>Post-thesis plan: open-source as a <strong>GitHub Action + pytest plugin</strong>. Install once, get ranked test execution immediately. Break-even failure rate in the thesis evaluation: &lt;0.05%, under fail-fast CI.</p>
         </div>
       </div>
     </div>
@@ -1325,7 +1325,7 @@ var MODULES = {
     name:'failure_model.py',
     purpose:'XGBoost failure-probability classifier — produces P(t) ∈ [0,1] for each test, trained on 6 history features and updated every 50 builds in replay mode.',
     input:'Feature vector [ewma_fast, ewma_slow, recency, streak, fail_rate, run_count] from history.py',
-    output:'P(t) ∈ [0,1] — calibrated probability that test t fails in build B',
+    output:'P(t) ∈ [0,1] — uncalibrated failure risk score for test t in build B (orders tests; not a probability)',
     fns:[
       {n:'FailureModel.train(X, y)',d:'Fits XGBClassifier on training split (60%); scales features with StandardScaler'},
       {n:'predict_proba(features)',d:'Returns [P(pass), P(fail)]; we use index [1] = P(fail)'},
@@ -1333,7 +1333,7 @@ var MODULES = {
       {n:'cold_start_prob(test)',d:'Returns ewma_fast value for tests with zero historical data'},
     ],
     code:'model = FailureModel()\nmodel.train(X_train, y_train)  # 60% temporal split\nP = model.predict_proba(feats)[1]  # → 0.87\n# → test likely to fail: logP = -0.14 → ranked high',
-    notes:'Hyperparameters: n_estimators=100, max_depth=4, learning_rate=0.1, scale_pos_weight=class_ratio. Retrains on a rolling window (not fixed training set) to adapt to project evolution over time.',
+    notes:'Hyperparameters: n_estimators=200, max_depth=4, learning_rate=0.1, scale_pos_weight=class_ratio. Retrains every 50 jobs on all earlier data (expanding window) to adapt to project evolution over time.',
   },
   schema: {
     layer:'Models', lc:'#0d9488', lbg:'#f0fdfa',
@@ -1357,7 +1357,7 @@ var MODULES = {
     name:'FusionRanker — engine.py',
     purpose:'The core ranking engine and primary intellectual contribution. Combines P, R, C via a log-linear formula and outputs a prioritized test order that maximises early failure detection while minimising execution cost.',
     input:'P(t) ∈ [0,1] from FailureModel, R(t) ∈ [0,1] from ChangeRelevance, C(t) in seconds from CostEstimator — for all n tests in suite',
-    output:'List[test_name] ordered by score descending — highest probability failures first',
+    output:'List[test_name] ordered by score descending — highest-scoring tests first',
     fns:[
       {n:'rank(tests, build_seq)',d:'Scores all n tests in O(n); returns sorted list in <1 ms'},
       {n:'tune(val_df)',d:'Grid-searches α∈[0.3,0.7] β∈[0.1,0.5] γ∈[0.1,0.4] on validation APFDc'},
@@ -1508,7 +1508,7 @@ var LAYERS = {
   },
   models: {
     name:'Models', lc:'#0d9488', lbg:'#f0fdfa',
-    purpose:'Houses the ML model (XGBoost failure classifier) and the type system (Pydantic schemas). Converts raw history features into calibrated failure probabilities P(t) and enforces data integrity throughout.',
+    purpose:'Houses the ML model (XGBoost failure classifier) and the common table schema (column contracts in schema.py). Converts raw history features into uncalibrated failure risk scores P(t) and enforces data integrity throughout.',
     input:'Feature vectors [ewma_fast, ewma_slow, recency, streak, fail_rate, run_count] from history.py · raw dicts from Ingest',
     output:'P(t) ∈ [0,1] failure probability per test · validated Job, Run, TestResult objects across all layers',
     mods:['failure_model.py (→ P)','schema.py (type safety)'],
