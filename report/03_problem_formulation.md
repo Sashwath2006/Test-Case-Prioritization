@@ -53,7 +53,7 @@ $$s(\tau) = \alpha \log P(\tau) + \beta \log\bigl(\varepsilon + R(\tau)\bigr) - 
 
 where $P$, $R$ and $C$ are computed from $(x_j, \tau, \mathcal{H}_{<b(j)})$ only. Setting $\beta = 0$, $\gamma = 0$, or both, gives the ablation arms `p_c`, `p_r` and `p_only`.
 
-The log-linear form has a simple reading. Since $s(\tau) = \log\bigl(P^{\alpha}(\varepsilon + R)^{\beta} / C^{\gamma}\bigr)$, sorting by $s$ is sorting by failure risk times relevance per unit of cost. With $\alpha = \gamma = 1$ and $\beta = 0$ it sorts by $P/C$, the ratio rule that an exchange argument justifies for sequential testing. If test failures were independent events with probabilities $p_i$ and the job stopped at the first failure, the expected test time of an order $\pi$ would be
+The log-linear form has a simple reading. Since $s(\tau) = \log\bigl(P^{\alpha}(\varepsilon + R)^{\beta} / C^{\gamma}\bigr)$, sorting by $s$ is sorting by failure risk times relevance per unit of cost. With $\alpha = \gamma = 1$ and $\beta = 0$ it sorts by $P/C$, the ratio rule that an exchange argument justifies for sequential testing. Peng et al. [11] use the same product form with every exponent equal to one in their CCHIR technique, which orders tests by failure frequency × IR score ÷ prior execution time. If test failures were independent events with probabilities $p_i$ and the job stopped at the first failure, the expected test time of an order $\pi$ would be
 
 $$\mathbb{E}[\text{time}] = \sum_{k=1}^{n} c_{\pi(k)} \prod_{i<k} \bigl(1 - p_{\pi(i)}\bigr).$$
 
