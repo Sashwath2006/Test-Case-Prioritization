@@ -546,7 +546,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
           Developers see failures faster, and CI can be interrupted early when a critical failure is confirmed, saving compute.
         </p>
         <p>
-          Evaluated on <strong>RTPTorrent</strong> (4.1 GB of real CI data from okhttp, cloudify, titan, HikariCP),
+          Evaluated on <strong>RTPTorrent</strong> v1.0 (a 4.1 GB archive of real CI history; this project uses okhttp, cloudify, titan and HikariCP),
           using a strict 60&nbsp;/&nbsp;10&nbsp;/&nbsp;30 temporal split &mdash; no data leakage.
         </p>
       </div>
@@ -656,7 +656,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
         <div class="step-num">1</div>
         <div>
           <h4>Ingest Historical CI Data</h4>
-          <p><code>rtptorrent.py</code> loads the 4.1 GB RTPTorrent Parquet dataset. <code>join_report.py</code> merges job metadata with per-test outcomes into a single DataFrame, one row per (job, test) pair.</p>
+          <p><code>rtptorrent.py</code> reads the RTPTorrent CSV files and writes the common-schema tables <code>jobs.parquet</code> (one row per CI job) and <code>test_runs.parquet</code> (one row per job and test class). <code>join_report.py</code> checks each project against the Gate 1 data-quality criteria.</p>
         </div>
       </div>
       <div class="flow-step">
@@ -670,7 +670,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
         <div class="step-num">3</div>
         <div>
           <h4>Train FailureModel on Training Split</h4>
-          <p><code>failure_model.py</code> trains an <code>XGBClassifier</code> on the 60% training split. Retrains every 50 builds in replay mode to simulate online learning. Cold-start for unseen tests: defaults to <code>ewma_fast</code> from <code>TestHistory</code>.</p>
+          <p><code>failure_model.py</code> trains an <code>XGBClassifier</code> on all earlier builds and refits every 50 jobs as the replay moves forward (an expanding window). Until 10 failing runs have been seen it falls back to <code>ewma_fast</code> from <code>TestHistory</code>. Its output is an uncalibrated risk score.</p>
         </div>
       </div>
       <div class="flow-step">
@@ -904,29 +904,29 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
           <div class="dir">tcp/</div>
           <div class="i1 dir">src/tcp/</div>
           <div class="i2 dir">core/</div>
-          <div class="i3"><span class="file">schema.py</span><span class="ann">— Pydantic models (Job, Run)</span></div>
+          <div class="i3"><span class="file">schema.py</span><span class="ann">— JOBS / TEST_RUNS column contract</span></div>
           <div class="i2 dir">signals/</div>
           <div class="i3"><span class="file">history.py</span><span class="ann">— EWMA, recency features</span></div>
-          <div class="i3"><span class="file">change.py</span><span class="ann">— BM25, co-change, path</span></div>
+          <div class="i3"><span class="file">change.py</span><span class="ann">— co-change, BM25, co-failure, path</span></div>
           <div class="i3"><span class="file">cost.py</span><span class="ann">— Welford online mean/median</span></div>
           <div class="i2 dir">models/</div>
           <div class="i3"><span class="file">failure_model.py</span><span class="ann">— XGBClassifier + retrain</span></div>
           <div class="i2 dir">fusion/</div>
-          <div class="i3"><span class="file">engine.py</span><span class="ann">— FusionRanker, rank(), tune()</span></div>
+          <div class="i3"><span class="file">engine.py</span><span class="ann">— FusionRanker, fuse_scores, tune_fusion_weights</span></div>
           <div class="i2 dir">eval/</div>
           <div class="i3"><span class="file">harness.py</span><span class="ann">— Temporal replay, 60/10/30</span></div>
           <div class="i3"><span class="file">metrics.py</span><span class="ann">— APFD, APFDc, TTFF</span></div>
-          <div class="i3"><span class="file">baselines.py</span><span class="ann">— random, alpha, duration</span></div>
+          <div class="i3"><span class="file">baselines.py</span><span class="ann">— original, random, shortest-first, recently-failed</span></div>
           <div class="i3"><span class="file">stats.py</span><span class="ann">— Wilcoxon, A12 effect</span></div>
           <div class="i2 dir">explain/</div>
           <div class="i3"><span class="file">explain.py</span><span class="ann">— Per-test score breakdown</span></div>
           <div class="i1 dir">ingest/</div>
-          <div class="i2"><span class="file">rtptorrent.py</span><span class="ann">— Parquet loader</span></div>
-          <div class="i2"><span class="file">git_diffs.py</span><span class="ann">— Diff token extractor</span></div>
-          <div class="i2"><span class="file">join_report.py</span><span class="ann">— Jobs + test outcomes merge</span></div>
+          <div class="i2"><span class="file">rtptorrent.py</span><span class="ann">— RTPTorrent CSV adapter</span></div>
+          <div class="i2"><span class="file">git_diffs.py</span><span class="ann">— git numstat per commit</span></div>
+          <div class="i2"><span class="file">join_report.py</span><span class="ann">— Gate 1 data checks</span></div>
           <div class="i2"><span class="file">junit_xml.py</span><span class="ann">— JUnit XML parser</span></div>
           <div class="i1 dir">integrations/</div>
-          <div class="i2"><span class="file">cli.py</span><span class="ann">— rank / replay / explain</span></div>
+          <div class="i2"><span class="file">cli.py</span><span class="ann">— rank / init / observe / status</span></div>
         </div>
       </div>
       <div>
@@ -1024,7 +1024,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
         <div style="margin-top:12px;">
           <div class="prereq-item"><div class="prereq-title">Python 3.11+</div><div class="prereq-desc">Uses <code>match</code> statements and modern typing.</div></div>
           <div class="prereq-item"><div class="prereq-title">uv (recommended) or pip</div><div class="prereq-desc"><code>curl -LsSf https://astral.sh/uv/install.sh | sh</code></div></div>
-          <div class="prereq-item"><div class="prereq-title">RTPTorrent Dataset</div><div class="prereq-desc">4.1 GB Parquet. Fetched automatically via script. Requires internet.</div></div>
+          <div class="prereq-item"><div class="prereq-title">RTPTorrent Dataset</div><div class="prereq-desc">4.1 GB zip archive (CSV files and Git repositories), downloaded with an MD5 check by <code>scripts/fetch_rtptorrent.sh</code>. Requires internet.</div></div>
         </div>
       </div>
       <div>
@@ -1138,10 +1138,10 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
   <div class="container">
     <p>TCP &mdash; Cost-Aware Test Case Prioritization &mdash; <strong>Open Source</strong></p>
     <p>B.Tech AI &amp; Data Science &middot; Final Year Project 2026&ndash;27 &middot; Sri Ramakrishna Engineering College, Coimbatore</p>
-    <p>Evaluated on RTPTorrent (Parquet, 4.1 GB) &middot; Projects: okhttp &middot; cloudify &middot; titan &middot; HikariCP</p>
+    <p>Evaluated on RTPTorrent v1.0 (4.1 GB archive) &middot; Projects: okhttp &middot; cloudify &middot; titan &middot; HikariCP</p>
     <p>Method: Temporal replay &middot; 60 / 10 / 30 time-split &middot; No data leakage &middot; Wilcoxon p = 1.3&times;10<sup>&minus;35</sup> &middot; A12 = 0.97</p>
     <p style="margin-top:12px;font-size:11px;color:#666;">
-      Built with Python 3.11 &middot; XGBoost &middot; BM25 &middot; Pydantic &middot; pytest &middot;
+      Built with Python 3.11 &middot; pandas &middot; XGBoost &middot; SciPy &middot; BM25 &middot; pytest &middot;
       <a href="dashboard.html" style="color:inherit;">Results Dashboard</a> &middot;
       <a href="../README.md" style="color:inherit;">README</a>
     </p>
@@ -1219,328 +1219,359 @@ var MODULES = {
   rtptorrent: {
     layer:'Ingest', lc:'#2563eb', lbg:'#eff6ff',
     name:'rtptorrent.py',
-    purpose:'Loads the 4.1 GB RTPTorrent Parquet benchmark dataset — the largest publicly available real CI dataset, covering 472 CI builds across 4 OSS Java projects (okhttp, cloudify, titan, HikariCP).',
-    input:'Parquet shards stored locally (RTPTorrent dataset download)',
-    output:'Pandas DataFrame — one row per (job_id × test_name) with outcomes, durations, build_seq',
+    purpose:'RTPTorrent v1.0 adapter. Reads one project\'s raw CSV files (test-class results, built commits, changed files, offender and pull-request lists) and returns the two common-schema tables, jobs and test_runs. It also infers which jobs belong to the same Travis build.',
+    input:'data/raw/rtptorrent/: <user>@<project>.csv (per-job test-class results), tr_all_built_commits.csv (job → commits, n:m), -patches.csv, -offenders.csv, -pr.csv; optionally git numstat rows and head commits from git_diffs.py',
+    output:'(jobs, test_runs) DataFrames with exactly the columns of schema.JOBS and schema.TEST_RUNS; scripts/build_data.py writes them to data/processed/<project>/',
     fns:[
-      {n:'load_dataset(path)',d:'Reads all Parquet shards; deduplicates rows'},
-      {n:'filter_projects(df, projects)',d:'Keeps the 4 benchmark projects; drops incomplete builds'},
-      {n:'validate_schema(df)',d:'Asserts required cols: job_id, build_seq, test_name, outcome, duration_ms'},
+      {n:'build_tables(raw, project, built_commits, diffs=None, heads=None)',d:'Returns (jobs, test_runs) for one project. Drops jobs without a commit; sets seq (rank of job_id), build_id (infer_builds) and build_seq (rank of the build); changed_files = union over the job\'s commits'},
+      {n:'to_test_runs(df)',d:'Verdict and duration rules: failed = failures + errors > 0; skipped = skipped >= count; duration clamped at 0 and floored at MIN_DURATION_S (0.01 s)'},
+      {n:'collapse_duplicate_runs(runs)',d:'A class logged twice in one job becomes one row: durations summed, failed if any run failed'},
+      {n:'infer_builds(job_commits, max_gap=MAX_SIBLING_GAP)',d:'Walking job ids upwards, a job joins the previous job\'s build if its id is at most 10 higher and it built exactly the same commits'},
+      {n:'compare_builds(inferred, real)',d:'Checks inferred builds against Travis build ids (known for failing jobs only): agreement, split_builds, merged_builds'},
+      {n:'read_published_orders(folder, strategy)',d:'RTPTorrent\'s published order per failing job for one of PUBLISHED_STRATEGIES; used to check the harness and as extra baselines'},
     ],
-    code:'df = load_dataset("data/rtptorrent.parquet")\n# → 4,719,284 rows × 8 cols\n# build_seq range: 1 – 472 (chronological)',
-    notes:'build_seq is the global chronological ordering key. It enforces the strict temporal split (60/10/30) and all no-leakage guards downstream. Never shuffled.',
+    code:'from pathlib import Path\nfrom tcp.ingest.rtptorrent import (BUILT_COMMITS, build_tables, project_folder,\n                                   read_built_commits, read_test_csv)\nraw = Path("data/raw/rtptorrent")\nfolder = project_folder(raw, "okhttp")          # → .../square@okhttp\njob_ids = read_test_csv(folder / f"{folder.name}.csv")["job_id"].unique()\nbuilt = read_built_commits(raw / BUILT_COMMITS, job_ids)\njobs, runs = build_tables(raw, "okhttp", built)\n# scripts/build_data.py also passes diffs= and heads= from git_diffs.py;\n# data/processed/okhttp: 5,497 jobs, 235,778 test-class runs',
+    notes:'A "test" is a test class: RTPTorrent does not log methods. The CSVs carry no timestamps, so seq ranks job ids and build_seq ranks the inferred builds. Jobs without any commit are dropped (about 44% of okhttp\'s jobs). Gate 1 found no Travis build split by infer_builds (results/phase1_join_report.md), which is what matters for leakage; a few builds are merged, which only hides some history.',
   },
   git_diffs: {
     layer:'Ingest', lc:'#2563eb', lbg:'#eff6ff',
     name:'git_diffs.py',
-    purpose:'Tokenises commit diffs into a bag-of-words representation used by change.py for BM25 similarity scoring between the commit and each test\'s historical token set.',
-    input:'Unified diff text (output of git diff HEAD~1)',
-    output:'Counter[str] — stemmed token frequencies from +/− lines only',
+    purpose:'Per-job Git change data (Phase 1). For each commit: check that it exists in the archived bare repository, take its first parent, run git diff --numstat -M -z, and cache the result per project in data/interim/<project>_diffs.parquet.',
+    input:'Bare repository data/raw/rtptorrent/repo/<user>@<project>/ (rtptorrent.repo_path) and the commit SHAs of the jobs',
+    output:'DataFrame with DIFF_COLUMNS (commit_sha, parent_sha, changed_files, lines_added, lines_deleted) plus the list of SHAs missing from the repository',
     fns:[
-      {n:'extract_tokens(diff_text)',d:'Splits on non-alphanumeric chars; lowercase; strips boilerplate headers'},
-      {n:'diff_to_bow(diff_text)',d:'Applies PorterStemmer; returns Counter of token frequencies'},
-      {n:'build_query(test_name)',d:'Maps test method name → token query for BM25 lookup table'},
+      {n:'build_diffs(repo, shas, cache=None)',d:'numstat for every distinct SHA, reusing and extending the Parquet cache; returns (diffs, missing)'},
+      {n:'numstat(repo, sha)',d:'(parent_sha, changed_files, lines_added, lines_deleted); raises KeyError if the commit is not in the repository, so missing commits are counted instead of scored as "no change"'},
+      {n:'parse_numstat_z(out)',d:'Parses NUL-separated numstat records; a rename counts under its new path; a binary file counts as changed with 0 lines'},
+      {n:'head_commit(repo, shas)',d:'Newest of the commits a job built: the first of them in git rev-list --topo-order'},
+      {n:'commit_times(repo, shas, batch=200)',d:'Committer time per commit; the Gate 1 report uses it to check that seq follows commit dates'},
+      {n:'check_repo(repo)',d:'Raises NotARepositoryError unless the folder is itself a Git repository (git -C would otherwise fall back to a parent repository)'},
     ],
-    code:'tokens = diff_to_bow(open("diff.patch").read())\n# → Counter({\'auth\': 12, \'tls\': 8, \'handshak\': 5, ...})\n# only +/− lines counted — context lines ignored',
-    notes:'Strips boilerplate (diff headers, @@ line markers, file paths). Only +/− changed lines tokenized. Stems tokens (PorterStemmer) for vocabulary compression — "handshakes" = "handshak".',
+    code:'from tcp.ingest.git_diffs import parse_numstat_z\nparse_numstat_z("3\\t1\\tsrc/A.java\\0-\\t-\\tlogo.png\\0")\n# → ([\'src/A.java\', \'logo.png\'], 3, 1)     binary file: 0 lines\nparse_numstat_z("5\\t2\\t\\0src/Old.java\\0src/New.java\\0")\n# → ([\'src/New.java\'], 5, 2)               rename: new path only\n\nfrom pathlib import Path\nfrom tcp.ingest.git_diffs import build_diffs\nfrom tcp.ingest.rtptorrent import repo_path\nrepo = repo_path(Path("data/raw/rtptorrent"), "okhttp")\ndiffs, missing = build_diffs(repo, jobs["commit_sha"].tolist(),\n                             cache=Path("data/interim/okhttp_diffs.parquet"))',
+    notes:'First parent only: a merge commit is credited with what its side branch brought into the mainline; a root commit is diffed against git\'s empty tree (EMPTY_TREE). This module does not tokenise diffs: the BM25 query for R is built in change_context.py (build_diff_tokens, git diff -U0 -M) with tokenize() from core/signals/change.py. Gate 1 requires at least 95% of commits to be found in the repository.',
   },
   junit_xml: {
     layer:'Ingest', lc:'#2563eb', lbg:'#eff6ff',
     name:'junit_xml.py',
-    purpose:'Parses JUnit XML test reports from live CI runs to ingest real-time test outcomes. This is the runtime ingestion path (not training data).',
-    input:'junit.xml file (standard JUnit report — Maven Surefire / Gradle / pytest-junit)',
-    output:'List[TestResult] with fields: name, duration_ms, outcome (PASS/FAIL/ERROR/SKIP)',
+    purpose:'OSS-mode input adapter. Parses JUnit XML reports (Maven Surefire, Gradle, pytest --junit-xml, Jest JUnit reporter) into test records and turns them into one job\'s common-schema tables. Used by tcp observe and tcp rank --reports; the thesis experiments read RTPTorrent instead.',
+    input:'A directory (glob **/*.xml) or a single file of JUnit XML: <testsuites> or <testsuite> roots holding <testcase classname name time> elements',
+    output:'Records {test_id, failed, skipped, duration_s, methods_run}; records_to_dataframes() returns (jobs_df, runs_df) for one job, compatible with schema.validate_pair',
     fns:[
-      {n:'parse_junit(path)',d:'Reads XML; extracts all <testcase> elements from <testsuite> wrapper'},
-      {n:'extract_outcomes(root)',d:'Checks for <failure>/<error> child elements → maps to Outcome enum'},
-      {n:'normalize_name(raw)',d:'Strips class prefix (com.squareup.okhttp.) → method name only'},
+      {n:'parse_report_dir(directory, *, level="class", glob="**/*.xml")',d:'Parses every matching file; with level="class" all methods of a class are aggregated into one record'},
+      {n:'parse_report_file(path, *, level="class")',d:'The same for a single file'},
+      {n:'aggregate_by_test_id(records)',d:'failed = any method failed; skipped = all skipped; duration_s = sum; methods_run = non-skipped methods (at least 1)'},
+      {n:'records_to_dataframes(records, *, project, job_id, build_id, build_seq, seq, commit_sha="", ...)',d:'One-row jobs table plus one test_runs row per record; an empty commit_sha becomes "build_<build_seq>"'},
     ],
-    code:'results = parse_junit("build/test-results/junit.xml")\n# → [TestResult(name=\'TLSHandshakeTest\',\n#              outcome=Outcome.FAIL,\n#              duration_ms=17320)]',
-    notes:'Compatible with Maven Surefire, Gradle test runner, and pytest-junit formats. Duration from time= attribute (seconds) → converted to ms. SKIP outcome tracked but excluded from APFD numerator.',
+    code:'from tcp.ingest.junit_xml import parse_report_dir, records_to_dataframes\nfrom tcp.core.schema import validate_pair\n# test-reports/TEST-FooTest.xml: 3 testcases of com.example.FooTest\n#   0.50 s pass · 0.75 s with <failure> · 1 with <skipped>\nrecords = parse_report_dir("test-reports/")\n# → [{\'test_id\': \'com.example.FooTest\', \'failed\': True, \'skipped\': False,\n#     \'duration_s\': 1.26, \'methods_run\': 2}]\njobs_df, runs_df = records_to_dataframes(records, project="demo", job_id=42,\n                                         build_id=42, build_seq=5, seq=5,\n                                         commit_sha="abc123")\nvalidate_pair(jobs_df, runs_df)   # passes (returns None)',
+    notes:'A <testcase> fails if it has a <failure> or <error> child and is skipped if it has <skipped>. time= is in seconds and is floored at MIN_DURATION_S (0.01 s), which is why the skipped case above adds 0.01 s. level="method" gives test_id = classname::name. A file that fails to parse is skipped (it yields no records).',
   },
   join_report: {
     layer:'Ingest', lc:'#2563eb', lbg:'#eff6ff',
     name:'join_report.py',
-    purpose:'Merges job metadata with per-test outcomes into one unified DataFrame — the single source of truth for all training, validation, and evaluation.',
-    input:'jobs_df (build_seq, commit_hash, project) + outcomes_df (job_id, test_name, outcome, duration_ms)',
-    output:'Unified DataFrame: job_id, build_seq, test_name, outcome, duration_ms, diff_tokens (one row per job×test)',
+    purpose:'Gate 1 data-quality report (Phase 1): does the joined data (test results + commits + changes) hold up for each project? tcp.ingest.join_report computes the numbers and pass/fail checks; scripts/join_report.py runs them on data/processed/ and writes results/phase1_join_report.md and .csv.',
+    input:'Per project: processed jobs/test_runs Parquet, data/interim/<project>_ingest.json counts, commit times of 50 sampled jobs (git_diffs.commit_times), Travis build ids from baseline/ (rtptorrent.compare_builds)',
+    output:'Gate 1 metrics dict per project, pass/fail per criterion, and one markdown table with criteria as rows and projects as columns',
     fns:[
-      {n:'join(jobs_df, outcomes_df)',d:'Left-join on job_id; validates no nulls in key columns post-join'},
-      {n:'validate_no_leakage(df)',d:'Asserts build_seq is strictly monotone; raises ValueError on violations'},
-      {n:'add_diff_tokens(df, diffs)',d:'Attaches tokenized diff Counter to each row via commit_hash lookup'},
+      {n:'gate1_metrics(jobs, runs, *, raw_jobs, commits_total, commits_missing, date_order, positive_durations, builds_check)',d:'Gate 1 numbers plus context rows (jobs kept, builds, jobs per build, failing offenders, PR jobs)'},
+      {n:'gate1_checks(metrics)',d:'Pass/fail per GATE1 criterion; a NaN never passes'},
+      {n:'date_order_share(times_in_seq_order)',d:'Share of neighbouring sampled jobs whose commit time does not go backwards'},
+      {n:'sample_jobs(jobs, n=50, seed=0)',d:'Reproducible sample of jobs, returned in seq order'},
+      {n:'render_markdown(results, notes=())',d:'The report: criteria × projects with a verdict row, then context rows and notes'},
+      {n:'main()',d:'scripts/join_report.py: loops over the projects in configs/projects.yaml and writes the .md and .csv'},
     ],
-    code:'df = join(jobs_df, outcomes_df)\nvalidate_no_leakage(df)  # raises ValueError if violated\n# → DataFrame ready for temporal_split()',
-    notes:'Last step before the 60/10/30 split. No shuffle ever applied — rows fed to split() in chronological build_seq order. The ValueError guard here is the first of three leakage checks in the pipeline.',
+    code:'# shell\npython scripts/join_report.py        # projects from configs/projects.yaml\n\n# python\nfrom tcp.ingest.join_report import GATE1, date_order_share\nGATE1["commits_in_repo"]             # → (\'>=\', 0.95)\nGATE1["split_builds"]                # → (\'<=\', 0)\ndate_order_share([10, 20, 15, 30])   # → 0.666…  (one step back in time)',
+    notes:'Gate 1 bars: commits found in repo >= 95%, jobs with changed files >= 70%, failing jobs >= 100, median test classes per job >= 20, durations > 0 s >= 80% (measured on the raw CSV, since the schema floors durations at 0.01 s), p90/p10 duration spread > 5x, sampled jobs in commit-date order >= 90%, and no Travis build split by the build inference (a split would let a job learn from a sibling). It reports on the join; the join itself happens in rtptorrent.build_tables.',
   },
 
   /* ── SIGNALS ── */
   history: {
     layer:'Signals', lc:'#7c3aed', lbg:'#f5f3ff',
     name:'history.py',
-    purpose:'Computes 6 failure-history features per test from strictly past runs (build_seq < B). These become the XGBoost feature vector — the backbone of the failure probability model.',
-    input:'Ordered stream of (outcome, timestamp) pairs for one test — all with build_seq < current build B',
-    output:'Feature array [ewma_fast, ewma_slow, recency, streak, fail_rate, run_count] — 6 floats',
+    purpose:'Failure-history features for P. TestHistory keeps per-test running state and returns the 15 HISTORY_FEATURES for each test, using only builds with build_seq < b. The same class builds the training tables and scores live, so the two cannot drift apart.',
+    input:'Finished builds\' test runs (job_id, test_id, orig_index, failed), passed to observe() in build_seq order',
+    output:'Matrix len(test_ids) × 15: runs, fails, fail_rate, is_new, last_failed, fail_streak, runs_since_fail, builds_since_fail, builds_since_run, age_builds, fails_last_5, fails_last_10, flips, ewma_fast, ewma_slow',
     fns:[
-      {n:'TestHistory.update(outcome)',d:'Incremental O(1) update — Welford algorithm for numerical stability'},
-      {n:'ewma_fast (α=0.3)',d:'Exponential weighted mean — heavier weight on recent failures'},
-      {n:'ewma_slow (α=0.1)',d:'Slower decay — captures long-term instability patterns'},
-      {n:'get_features()',d:'Returns 6-element numpy array; cold-start defaults if run_count=0'},
+      {n:'TestHistory.features(test_ids, build_seq)',d:'Feature rows for tests about to run in build_seq; ValueError if that build was already observed'},
+      {n:'TestHistory.observe(runs, build_seq)',d:'Applies one finished build, job by job in original test order; builds must arrive in increasing build_seq'},
+      {n:'history_features(jobs, runs)',d:'Offline table: the features of every run, each computed from earlier builds only'},
+      {n:'ALPHA_FAST, ALPHA_SLOW',d:'EWMA factors: 0.8 for ewma_fast (the recently-failed score) and 0.2 for ewma_slow (a longer memory)'},
+      {n:'HISTORY_FEATURES',d:'Tuple fixing the 15 feature names and their column order'},
     ],
-    code:'h = TestHistory("TLSHandshakeTest")\nfor outcome in past_runs:  # build_seq < B only\n    h.update(outcome)\nfeats = h.get_features()\n# → [0.72, 0.41, 0.90, 3, 0.68, 47]\n#    ewma_f ewma_s rec str rate  n',
-    notes:'Cold-start (zero history): ewma_fast=0.5, recency=0.5, streak=0, fail_rate=0.5. Welford online mean avoids catastrophic cancellation. FailureModel falls back to ewma_fast alone for new tests.',
+    code:'import pandas as pd\nfrom tcp.core.signals.history import HISTORY_FEATURES, TestHistory\nh = TestHistory()\nh.observe(pd.DataFrame({"job_id": [1, 1], "test_id": ["A", "B"],\n                        "orig_index": [0, 1], "failed": [True, False]}), build_seq=0)\nx = h.features(["A", "B", "C"], build_seq=1)\ndict(zip(HISTORY_FEATURES, x[0]))\n# A → runs 1, fails 1, fail_rate 1.0, fail_streak 1, ewma_fast 0.8, ewma_slow 0.2\ndict(zip(HISTORY_FEATURES, x[2]))\n# C (never ran) → is_new 1.0, runs 0, fail_rate nan\nh.features(["A"], build_seq=0)\n# ValueError: build 0 already observed: its features would see its own results',
+    notes:'NaN means "never happened" (fail_rate without runs, runs_since_fail before any failure); XGBoost handles NaN natively. Sibling jobs of one build count as separate runs, but no job sees its own build. tests/test_no_leakage.py checks that changing or dropping builds >= b leaves the features of build b unchanged and that a sibling job\'s failure stays invisible.',
   },
   change: {
     layer:'Signals', lc:'#7c3aed', lbg:'#f5f3ff',
     name:'change.py',
-    purpose:'Computes change-relevance R(t) ∈ [0,1] — how much the current commit\'s diff is semantically and historically related to test t, using 4 complementary sub-signals.',
-    input:'Diff token bag (from git_diffs.py), test name, historical co-change matrix, co-failure matrix',
-    output:'R(t) ∈ [0,1] — weighted combination of BM25 + co-change + co-failure + path Jaccard',
+    purpose:'Change relevance R(t) in [0, 1]: how strongly the job\'s change links to test t. Four language-neutral components; R is their plain mean. An optional Java naming rule (name_match) is off by default.',
+    input:'Job row (build_seq, changed_files, commit_sha), the job\'s test ids, and from ingest/change_context.py: diff tokens, test paths and test-file token counts at that commit',
+    output:'Component matrix (co_change, bm25_sim, co_failure, path_sim [, name_match]) from features(); R(t) = mean of the active components from score()',
     fns:[
-      {n:'bm25(query, corpus)',d:'TF-IDF-like score: how much diff text matches test file token index'},
-      {n:'co_change_score(test, files)',d:'Fraction of changed files that historically changed with this test'},
-      {n:'co_failure_score(test, failing)',d:'Fraction of recent failures that co-occurred with test t'},
-      {n:'path_jaccard(test_path, diff_paths)',d:'Directory-overlap between test file location and changed files'},
+      {n:'TestChange.score(job, test_ids, *, diff_tokens=None, test_paths=None, test_token_counts=None, test_texts=None, components=None)',d:'R(t): mean of the active components'},
+      {n:'TestChange.features(job, test_ids, *, diff_tokens=None, test_paths=None, test_token_counts=None, test_texts=None)',d:'One column per component; ValueError if the job\'s build was already observed'},
+      {n:'TestChange.observe(jobs, runs)',d:'After a build: co-change once per new commit_sha (commits touching > 100 files skipped) and co-failure counts per (changed file, test)'},
+      {n:'bm25_scores(query_tokens, doc_token_counts, *, k1=DEFAULT_BM25_K1, b=DEFAULT_BM25_B)',d:'Okapi BM25 (k1 1.5, b 0.75) scaled to [0, 1] by the job\'s best score; all zeros when nothing overlaps'},
+      {n:'tokenize(text)',d:'Splits CamelCase, snake_case and punctuation, lowercases, drops 1-character tokens; tokenize_path() also drops src, main, test, tests, java, py, js, ts'},
+      {n:'change_features(jobs, runs, *, ...)',d:'Offline table of the components for every run, from earlier builds only'},
     ],
-    code:'r = ChangeRelevance(co_change_matrix, idf_index)\nR = r.score("TLSHandshakeTest", diff_tokens)\n# → 0.83  (high — diff touches TLS handshake module)\n# Sub-scores: BM25=0.91 co_chg=0.80 co_fail=0.75 jac=0.60',
-    notes:'Formula: R = 0.4·BM25 + 0.3·co_change + 0.2·co_failure + 0.1·path_jaccard. BM25 implemented from scratch — no external library. co-change matrix is sparse (CSR); built incrementally per build.',
+    code:'from tcp.core.signals.change import TestChange\nr = TestChange()        # components: co_change, bm25_sim, co_failure, path_sim\njob = {"build_seq": 0, "changed_files": ["okhttp/src/main/java/okhttp3/Cache.java"]}\nr.features(job, ["okhttp3.CacheTest", "okhttp3.CallTest"])\n# → [[0, 0, 0, 0.667],     no history yet: only path_sim fires\n#    [0, 0, 0, 0.25 ]]\nr.score(job, ["okhttp3.CacheTest", "okhttp3.CallTest"])\n# → [0.167, 0.0625]         plain mean of the 4 components',
+    notes:'co_change = max over changed files f of c(f, t) / (c(f) + k), or 1.0 when the test file itself changed; co_failure = max fails(f, t) / (runs(f, t) + k); both use k = 2.0 and only builds < b. path_sim is the best token Jaccard between a changed path and the test path or id, so it works with no history. bm25_sim stays 0 without diff and test tokens. name_match (configs/naming/java.yaml) is added only with use_naming_rules=True.',
   },
   cost: {
     layer:'Signals', lc:'#7c3aed', lbg:'#f5f3ff',
     name:'cost.py',
-    purpose:'Online estimation of test execution cost C(t) using Welford\'s algorithm — constant memory per test, no batch recompute, robust to CI agent variability.',
-    input:'Stream of duration_ms values for test t — strictly build_seq < B',
-    output:'C(t): Welford mean, sliding median, p95 — all in seconds (default = Welford mean)',
+    purpose:'Execution cost C(t) in seconds, from each test\'s own earlier durations (builds < b). Fusion uses the median of the last 5 runs by default; a Welford running mean and variance are kept as features.',
+    input:'Finished builds\' test runs (job_id, test_id, orig_index, duration_s), passed to observe() in build_seq order',
+    output:'COST_FEATURES (mean_duration_s, median_last_5_s, duration_var_s) per test, and C(t) >= MIN_DURATION_S from estimate()',
     fns:[
-      {n:'CostEstimator.update(duration_ms)',d:'Welford incremental mean + variance update — O(1) time, O(1) space'},
-      {n:'estimate()',d:'Returns (mean, median, p95) tuple; FusionRanker uses mean by default'},
-      {n:'p95(window=200)',d:'p95 of last 200 observations — robust to flaky outlier builds'},
+      {n:'TestCost.estimate(test_ids, build_seq, *, stat="median_last_5")',d:'C(t) per test; stat is "median_last_5" or "mean". Unseen tests get the median of the job\'s known tests, or DEFAULT_COLD_START_S (1.0 s)'},
+      {n:'TestCost.features(test_ids, build_seq)',d:'COST_FEATURES matrix; NaN for a test with no valid duration yet'},
+      {n:'TestCost.observe(runs, build_seq)',d:'Welford update of mean and variance plus a 5-run deque; skips NaN/inf durations, floors values below 0.01 s'},
+      {n:'cost_features(jobs, runs)',d:'Offline table of COST_FEATURES for every run, from earlier builds only'},
     ],
-    code:'est = CostEstimator("NetworkTest")\nfor ms in past_durations:  # build_seq < B\n    est.update(ms)\nC = est.estimate()\n# → (mean=31.2s, median=29.5s, p95=58.4s)',
-    notes:'Logarithmic cost in fusion: −γ·logC penalises expensive tests mildly (log scale compresses range). p95 used for outlier robustness — a single 10-minute stuck build won\'t permanently bury a cheap test.',
+    code:'import pandas as pd\nfrom tcp.core.signals.cost import TestCost\nc = TestCost()\nfor b, secs in enumerate([[2.0, 0.3], [4.0, 0.2], [60.0, 0.4]]):\n    c.observe(pd.DataFrame({"job_id": [b, b], "test_id": ["Slow", "Fast"],\n                            "orig_index": [0, 1], "duration_s": secs}), b)\nc.estimate(["Slow", "Fast", "New"], build_seq=3)\n# → [4.0, 0.3, 2.15]   median of last 5; New = median of the known tests\nc.estimate(["Slow"], 3, stat="mean")\n# → [22.0]             the one 60 s run pulls the mean up',
+    notes:'C enters fusion as −γ·log C, so doubling a test\'s cost lowers its score by γ·log 2 whatever its size. The 5-run median keeps one slow outlier run from moving C much (above: 4.0 s against a mean of 22.0 s). duration_var_s is 0.0 after one run and uses ddof=1 from two runs on.',
   },
 
   /* ── MODELS ── */
   failure_model: {
     layer:'Models', lc:'#0d9488', lbg:'#f0fdfa',
     name:'failure_model.py',
-    purpose:'XGBoost failure-probability classifier — produces P(t) ∈ [0,1] for each test, trained on 6 history features and updated every 50 builds in replay mode.',
-    input:'Feature vector [ewma_fast, ewma_slow, recency, streak, fail_rate, run_count] from history.py',
-    output:'P(t) ∈ [0,1] — uncalibrated failure risk score for test t in build B (orders tests; not a probability)',
+    purpose:'P, the failure-risk score: XGBoost on the 15 history features, refit every 50 jobs on all earlier data (an expanding window). Before the first fit P falls back to ewma_fast. P orders tests; it is uncalibrated, not a probability.',
+    input:'HISTORY_FEATURES from its own TestHistory; labels are the verdicts of finished runs, stored with the features they had before their build',
+    output:'Risk score per test from predict() (predict_proba[:, 1] of the latest fit), or an execution order from order(), highest score first',
     fns:[
-      {n:'FailureModel.train(X, y)',d:'Fits XGBClassifier on training split (60%); scales features with StandardScaler'},
-      {n:'predict_proba(features)',d:'Returns [P(pass), P(fail)]; we use index [1] = P(fail)'},
-      {n:'retrain_if_needed(seq)',d:'Triggers retrain when build_seq % 50 == 0 (online simulation)'},
-      {n:'cold_start_prob(test)',d:'Returns ewma_fast value for tests with zero historical data'},
+      {n:'FailureModel(name="p_only", *, retrain_every=50, min_failures=10, params=None, make_model=xgboost_model)',d:'A harness Ranker (order / observe) that owns its TestHistory'},
+      {n:'FailureModel.predict(test_ids, build_seq)',d:'Latest model\'s predict_proba(x)[:, 1]; before the first fit, the ewma_fast column (COLD_START_FEATURE)'},
+      {n:'FailureModel.observe(jobs, runs)',d:'Stores each run\'s pre-build features and verdict, updates the history, and refits once retrain_every jobs have passed'},
+      {n:'FailureModel._fit()',d:'Refits on everything recorded so far with scale_pos_weight = negatives / positives; skipped while fewer than min_failures failing runs are recorded'},
+      {n:'xgboost_model(scale_pos_weight, params=None)',d:'XGBClassifier with DEFAULT_PARAMS: n_estimators 200, max_depth 4, learning_rate 0.1, subsample 0.8, colsample_bytree 0.8, tree_method hist, n_jobs 1, random_state 0'},
     ],
-    code:'model = FailureModel()\nmodel.train(X_train, y_train)  # 60% temporal split\nP = model.predict_proba(feats)[1]  # → 0.87\n# → test likely to fail: logP = -0.14 → ranked high',
-    notes:'Hyperparameters: n_estimators=200, max_depth=4, learning_rate=0.1, scale_pos_weight=class_ratio. Retrains every 50 jobs on all earlier data (expanding window) to adapt to project evolution over time.',
+    code:'import pandas as pd\nfrom tcp.core.models.failure_model import FailureModel\nfm = FailureModel()                    # retrain_every=50, min_failures=10\nfm.observe(pd.DataFrame({"build_seq": [0]}),\n           pd.DataFrame({"job_id": [1, 1], "test_id": ["A", "B"],\n                         "orig_index": [0, 1], "failed": [True, False]}))\nfm.predict(["A", "B"], build_seq=1)\n# → [0.8, 0.0]   cold start: ewma_fast (fm.model is None, fm.fits == 0)\n\nfrom tcp.core.eval.harness import replay\nper_job = replay(FailureModel(), jobs, runs, split="test")   # the p_only arm',
+    notes:'Why uncalibrated: scale_pos_weight up-weights the rare failing class (0.2–1.4% of runs on the results projects), which shifts predict_proba upward, and before the first fit P is a recency score, not a model output. P enters fusion as log P. A job is ranked with the model fitted before its build, so it never learns from itself or a sibling job. Ties keep the original order.',
   },
   schema: {
     layer:'Models', lc:'#0d9488', lbg:'#f0fdfa',
     name:'schema.py',
-    purpose:'Pydantic v2 type-safe data models — the contractual layer between Ingest and all downstream components. Prevents silent data corruption at schema boundaries.',
-    input:'Raw Python dicts from ingest layer (CSV / Parquet rows)',
-    output:'Validated Job, Run, TestResult objects with correct Python types and enum values',
+    purpose:'The common data contract between adapters and the core: column → type maps for the two tables every adapter writes (jobs, test_runs) and the checks that enforce them. Plain pandas dtype checks; no model classes.',
+    input:'jobs and test_runs DataFrames from any adapter (rtptorrent.py, junit_xml.py, pytest_json.py, generic_csv.py)',
+    output:'None when both tables satisfy the contract; otherwise SchemaError (a ValueError) naming the table and column',
     fns:[
-      {n:'Job(BaseModel)',d:'job_id:str, build_seq:int, project:str, commit_hash:str'},
-      {n:'Run(BaseModel)',d:'job:Job, tests:List[TestResult], diff_tokens:Dict[str,int]'},
-      {n:'TestResult(BaseModel)',d:'name:str, outcome:Outcome, duration_ms:float'},
-      {n:'Outcome(Enum)',d:'PASS / FAIL / ERROR / SKIP — prevents raw string comparison bugs'},
+      {n:'JOBS',d:'project, job_id, build_id, build_seq, seq, commit_sha, commit_shas, parent_sha, changed_files, lines_added, lines_deleted, n_tests, has_failure, is_offender, is_pr'},
+      {n:'TEST_RUNS',d:'job_id, test_id, orig_index, methods_run, failed, skipped, duration_s'},
+      {n:'validate(df, schema, name)',d:'Missing columns, nulls (only parent_sha is NULLABLE) and the type of each column: int, float, bool, str or list'},
+      {n:'validate_pair(jobs, runs)',d:'Both tables plus their links: unique job_id and seq, build_seq never goes back in seq order, one build_seq per build_id, no orphan runs, no duplicate (job_id, test_id), duration_s >= MIN_DURATION_S'},
+      {n:'MIN_DURATION_S',d:'0.01 s floor, so log C is always defined'},
+      {n:'SchemaError(ValueError)',d:'Raised on the first violation'},
     ],
-    code:'run = Run.model_validate(raw_dict)\n# raises ValidationError if build_seq is not int\nrun.tests[0].outcome  # → Outcome.FAIL (not "FAIL")\nassert run.job.build_seq < current_B  # enforced by caller',
-    notes:'Pydantic v2 strict mode enabled. All inter-layer data transfer uses these models — never raw dicts. Catches integer/string confusion in build_seq (a classic leakage bug) at ingest time, before it can silently corrupt training.',
+    code:'import pandas as pd\nfrom tcp.core.schema import SchemaError, validate_pair\njobs = pd.read_parquet("data/processed/okhttp/jobs.parquet")       # 5,497 jobs\nruns = pd.read_parquet("data/processed/okhttp/test_runs.parquet")  # 235,778 runs\nvalidate_pair(jobs, runs)        # → None: the contract holds\ntry:\n    validate_pair(jobs, runs.assign(duration_s=0.0))\nexcept SchemaError as e:\n    print(e)                     # test_runs.duration_s: values below 0.01',
+    notes:'seq orders jobs; build_seq orders builds, and the leakage rule (a feature for build b uses only build_seq < b) works on build_seq. Changing the schema means changing schema.py, tests/test_schema.py and docs/PLAN.md together. The core never imports ingest: adapters depend on this contract, not the other way round.',
   },
 
   /* ── FUSION ── */
   fusion_ranker: {
     layer:'Fusion', lc:'#b45309', lbg:'#fffbeb',
-    name:'FusionRanker — engine.py',
-    purpose:'The core ranking engine and primary intellectual contribution. Combines P, R, C via a log-linear formula and outputs a prioritized test order that maximises early failure detection while minimising execution cost.',
-    input:'P(t) ∈ [0,1] from FailureModel, R(t) ∈ [0,1] from ChangeRelevance, C(t) in seconds from CostEstimator — for all n tests in suite',
-    output:'List[test_name] ordered by score descending — highest-scoring tests first',
+    name:'engine.py',
+    purpose:'Log-linear fusion: score = α·log P + β·log(ε + R) − γ·log C. FusionRanker holds one FailureModel (P), TestChange (R) and TestCost (C) and orders a job\'s tests by descending score. Every ablation arm is this class with the unused weights set to 0.',
+    input:'A job row and its tests (test_id, orig_index); FusionWeights(alpha, beta, gamma, eps); optionally a ChangeContextProvider (diff tokens, test paths, test token counts per commit)',
+    output:'Execution order (row positions, best first, ties by original position) and a FusionBreakdown: score, p_term, r_term, c_term, p, r, c',
     fns:[
-      {n:'rank(tests, build_seq)',d:'Scores all n tests in O(n); returns sorted list in <1 ms'},
-      {n:'tune(val_df)',d:'Grid-searches α∈[0.3,0.7] β∈[0.1,0.5] γ∈[0.1,0.4] on validation APFDc'},
-      {n:'observe(test, outcome)',d:'Online feedback loop — calls history.update() and cost.update()'},
-      {n:'_score(P, R, C)',d:'α·logP + β·log(ε+R) − γ·logC  (log-linear, scale-invariant)'},
+      {n:'fuse_scores(p, r, c, weights, *, p_floor=DEFAULT_P_FLOOR)',d:'The score, with non-finite inputs replaced first, then P clipped to [1e-6, 1], R to [0, 1] and C to >= 0.01 s'},
+      {n:'rank_by_score(score)',d:'Descending score, ties broken by original position (np.lexsort)'},
+      {n:'FusionRanker.order(job, tests)',d:'Harness Ranker method: score_details() then rank_by_score(); a zero weight skips that signal'},
+      {n:'FusionRanker.observe(jobs, runs)',d:'Updates P, R and C state once per finished build'},
+      {n:'collect_validation_signals(jobs, runs, *, ...)',d:'Replays train + validation once and caches (P, R, C) per eligible validation job; never reads the test split'},
+      {n:'tune_fusion_weights(records, *, betas=DEFAULT_WEIGHT_GRID, gammas=(0.0,), eps_values=(DEFAULT_EPS,), alpha=1.0, metric="apfdc", p_floor=DEFAULT_P_FLOOR)',d:'Grid search on mean validation APFDc (APFD breaks ties); returns (best FusionWeights, grid table)'},
     ],
-    code:'ranker = FusionRanker(α=0.72, β=0.19, γ=0.09, ε=1e-6)\nranked = ranker.rank(tests, build_seq=B)\n# TLSHandshakeTest → score = 0.72·log(0.87)\n#                            + 0.19·log(1e-6+0.83)\n#                            − 0.09·log(31.2)\n#                   = -0.11 + (-0.04) − 0.03 = -0.18',
-    notes:'Tuned weights: α=0.72 (failure prob dominates), β=0.19 (change relevance second), γ=0.09 (cost penalty mild). Log scale ensures no signal dominates due to raw value range. ε=1e-6 prevents log(0) when R=0.',
+    code:'from tcp.core.fusion.engine import FusionWeights, fuse_scores, rank_by_score\nw = FusionWeights(alpha=1.0, beta=0.05, gamma=0.1, eps=1e-4)  # okhttp p_r_c\nbd = fuse_scores(p=[0.30, 0.05, 0.30], r=[0.0, 0.9, 0.5],\n                 c=[40.0, 2.0, 1.0], weights=w)\nbd.score                  # ≈ [-2.033, -3.070, -1.239]\nrank_by_score(bd.score)   # → [2, 0, 1]\n# equal P: the cheap, change-linked test 2 runs before test 0',
+    notes:'Weights are tuned per project on the validation window only (experiments/e2_ablation.py): α fixed at 1, β and γ from {0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 4}, ε from {1e-4, 1e-3, 1e-2}. The chosen values are in results/e2_tuned_weights.csv (okhttp p_r_c: β 0.05, γ 0.1, ε 1e-4). FusionWeights() defaults to (1, 0, 0, 1e-3), i.e. P only. Because P is uncalibrated, log P is a relative score, not a log-probability.',
   },
   explain: {
     layer:'Fusion', lc:'#b45309', lbg:'#fffbeb',
     name:'explain.py',
-    purpose:'Provides per-test explainability — shows exactly how much each of the three signals contributed to this test\'s rank position. Critical for academic reviewers and runtime debugging.',
-    input:'score components: α·logP, β·logR, γ·logC already computed by FusionRanker for a specific test+build',
-    output:'ScoreBreakdown: per-signal contribution percentages and human-readable ranking rationale',
+    purpose:'One-line explanation for each ranked test: its risk score, its strongest change link and its cost, plus the weighted log-terms behind its rank. Pure core module; tcp rank --build prints its output.',
+    input:'A FusionRanker plus a job and its tests (explain_job), or a FusionBreakdown with the R component matrix (build_explanations)',
+    output:'List of RankedTest (rank, test_id, score, p, r, c, p_term, r_term, c_term, r_components, is_new, reason), best first',
     fns:[
-      {n:'explain_rank(test, build_seq)',d:'Returns ScoreBreakdown with raw component values and percentages'},
-      {n:'contribution_pct(bd)',d:'Normalises by total absolute score → percentages summing to 100%'},
-      {n:'format_table(breakdowns)',d:'Pretty-prints all tests in a ranked table with signal columns'},
+      {n:'explain_job(job, tests, ranker)',d:'Scores via ranker.score_details(), takes the R components from TestChange.features() and is_new from the history, returns RankedTest records'},
+      {n:'build_explanations(test_ids, breakdown, r_matrix, r_feature_names, *, is_new_flags=None)',d:'Assembles RankedTest records in rank_by_score order'},
+      {n:'format_reason(p, r, c, r_components, *, is_new=False)',d:'"<risk> fail risk, <R driver>, <duration>"'},
+      {n:'format_r_driver(r, r_components)',d:'Strongest R component; "test file changed" when co_change = 1, "no change link" when R = 0'},
+      {n:'RankedTest.to_dict()',d:'Rounded, JSON-ready dict used by tcp rank --json'},
     ],
-    code:'exp = explain_rank("TLSHandshakeTest", B)\nprint(exp)\n# Rank #1  score=-0.18\n# P(t)=0.87 → logP=-0.14  → 74% of score\n# R(t)=0.83 → logR=-0.19  → 19% of score\n# C(t)=31s  → logC= 3.44  → -7% (cost penalty)',
-    notes:'Reviewer use: "Why is this test ranked 1st when it passed 20 builds in a row?" → explain_rank() shows R(t)=0.95: the commit touched exactly the files this test exercises. That\'s the story.',
+    code:'from tcp.core.explain.explain import explain_job, format_reason\nformat_reason(0.069, 0.25, 0.04, {"co_change": 1.0, "bm25_sim": 0.0,\n                                  "co_failure": 0.0, "path_sim": 0.0})\n# → \'6.9% fail risk, test file changed, 0.04 s\'\nformat_reason(0.0005, 0.0, 12.3, {"co_change": 0.0, "bm25_sim": 0.0,\n              "co_failure": 0.0, "path_sim": 0.0}, is_new=True)\n# → \'<0.1% fail risk (new), no change link, 12.3 s\'\n\nranked = explain_job(job, tests, ranker)   # ranker: a FusionRanker\nranked[0].reason, ranked[0].p_term, ranked[0].r_term, ranked[0].c_term',
+    notes:'"fail risk" is the uncalibrated P score printed as a percentage, not a failure probability. explain_job recomputes the R components with the ranker\'s own change context, so the driver it names is the one that entered the score. p_term + r_term + c_term add up to score.',
   },
 
   /* ── EVAL ── */
   harness: {
     layer:'Eval', lc:'#be123c', lbg:'#fff1f2',
     name:'harness.py',
-    purpose:'Temporal replay evaluation — simulates exactly what would have happened if the ranker were deployed live from build #1, replaying every historical CI job in strict chronological order.',
-    input:'Full joined DataFrame (all projects, all builds) + a ranker implementing rank() / observe()',
-    output:'Per-job metric dicts: APFD, APFDc, TTFF, recall@10/25/50% — one entry per CI build',
+    purpose:'Temporal replay: walks a project\'s builds in build_seq order, asks the ranker to order every eligible job of the target split, scores that order with the job\'s real verdicts and durations, and only then lets the ranker observe the whole build.',
+    input:'jobs and test_runs (common schema) and any Ranker: name, order(job, tests), observe(jobs, runs)',
+    output:'One row per scored job: ranker, job_id, build_seq, split, is_offender, n_tests, n_failed, apfd, apfdc, ttff_s, recall_at_10, recall_at_25, recall_at_50',
     fns:[
-      {n:'EvalHarness.run(ranker, df)',d:'Main loop: iterates builds chronologically; never touches test split during tune()'},
-      {n:'replay_job(job, ranker)',d:'Calls ranker.rank() → "runs" tests in that order → computes metrics'},
-      {n:'_temporal_split(df)',d:'Returns train(60%) / val(10%) / test(30%) by sorted build_seq — never shuffles'},
+      {n:'replay(ranker, jobs, runs, *, split="test", split_by="eligible", min_tests=MIN_TESTS, budgets=DEFAULT_BUDGETS, fractions=DEFAULT_FRACTIONS)',d:'Scores the ranker on every eligible job of the split; it still observes every earlier build, including the earlier splits'},
+      {n:'assign_splits(jobs, fractions=DEFAULT_FRACTIONS, *, split_by="eligible", min_tests=MIN_TESTS)',d:'60/10/30 labels in build_seq order, cut only between builds; by default each part holds its share of the eligible jobs'},
+      {n:'eligible(jobs, min_tests=MIN_TESTS)',d:'has_failure and n_tests >= 6'},
+      {n:'replay_optimal(jobs, runs, *, split="test", ...)',d:'The ceiling on the same jobs via optimal_order, which reads the verdicts'},
+      {n:'summarize(per_job, by=("ranker",))',d:'Mean of every metric per group, on all failing jobs and on the offenders subset'},
+      {n:'Ranker (Protocol)',d:'name; order() returning a permutation of the job\'s tests; observe() for a finished build'},
     ],
-    code:'harness = EvalHarness(df)\nmetrics = harness.run(ranker)\n# → {job_123: {apfd:0.91, apfdc:0.88,\n#              ttff:17.2, r10:0.72,\n#              r25:0.88, r50:0.97}}',
-    notes:'The harness never passes test-split data to tune() or train(). This is the most critical correctness guarantee: without it, results are meaningless. Verified by test_no_leakage.py independently.',
+    code:'import pandas as pd\nfrom tcp.core.eval.baselines import RecentlyFailed\nfrom tcp.core.eval.harness import replay, summarize\njobs = pd.read_parquet("data/processed/okhttp/jobs.parquet")\nruns = pd.read_parquet("data/processed/okhttp/test_runs.parquet")\nper_job = replay(RecentlyFailed(alpha=0.8), jobs, runs, split="test")\nsummarize(per_job)\n# E1 (results/e1_baselines.md): okhttp test window, 215 jobs,\n# recently_failed mean APFD 92.8%',
+    notes:'order() sees only PRE_RUN_JOB_COLUMNS and the tests\' test_id and orig_index: no verdicts, no durations of this run, no offender flag. observe() runs only after every job of the build is scored, so no job learns from itself, a sibling job or a later build. An order that is not a permutation raises ValueError. Counting the cuts in eligible jobs gives 215 / 149 / 76 test jobs for okhttp / cloudify / titan.',
   },
   metrics: {
     layer:'Eval', lc:'#be123c', lbg:'#fff1f2',
     name:'metrics.py',
-    purpose:'Implements the four evaluation metrics that are standard in TCP research: APFD, APFDc (cost-weighted), TTFF (time-to-first-failure), and budget_recall at multiple thresholds.',
-    input:'ranked: List[test_name] ordered by ranker; failures: Set[test_name] that actually failed; durations: Dict[name→seconds]',
-    output:'Scalar metric values — APFD ∈ [0,1]; APFDc ∈ [0,1]; TTFF in seconds; recall ∈ [0,1]',
+    purpose:'Metrics for one ranked job: APFD, cost-cognizant APFDc, time to first failure (TTFF) and budget recall. A failure is a failing test class; inputs are the job\'s tests in execution order.',
+    input:'failed[k]: does the k-th test to run fail; durations[k]: its duration in seconds (both in execution order)',
+    output:'APFD and APFDc in [0, 1], TTFF in seconds, recall in [0, 1]; order_metrics() returns all of them keyed for the results tables',
     fns:[
-      {n:'apfd(ranked, failures)',d:'Area under failure-detection curve. Formula: 1−(ΣTFᵢ)/(n·m)+1/(2n)'},
-      {n:'apfd_cost(ranked, failures, durs)',d:'Cost-weighted: penalises suites that run expensive tests before first failure'},
-      {n:'ttff(ranked, failures)',d:'Cumulative duration until the first failing test completes'},
-      {n:'budget_recall(ranked, failures, pct)',d:'Fraction of failures caught within top pct% of test budget'},
+      {n:'apfd(failed)',d:'1 − ΣTF_i / (n·m) + 1 / (2n), where TF_i is the 1-based position of the i-th failing test'},
+      {n:'apfdc(failed, durations)',d:'Σ_i (Σ_{j ≥ TF_i} t_j − t_{TF_i} / 2) / (m · Σ_j t_j)'},
+      {n:'ttff(failed, durations)',d:'Seconds until the first failing test finishes'},
+      {n:'budget_recall(failed, durations, fraction)',d:'Share of failing tests that finish within fraction of the suite\'s total time'},
+      {n:'optimal_order(failed, durations)',d:'The ceiling: failing tests first, shortest first; it reads the verdicts, so it is never a ranker'},
+      {n:'order_metrics(failed, durations, budgets=DEFAULT_BUDGETS)',d:'{apfd, apfdc, ttff_s, recall_at_10, recall_at_25, recall_at_50}'},
     ],
-    code:'score = apfd(ranked_tests, failing_tests)\n# okhttp build #142 → 0.939\n\nrecall = budget_recall(ranked, failing, pct=0.25)\n# → 0.884  (88.4% bugs caught in top 25%)\n\nttff_s = ttff(ranked, failing, durations)\n# → 17.2s  vs baseline 79.6s (-78%)',
-    notes:'APFD formula: 1−(Σᵢ TFᵢ)/(n·m)+1/(2n), where TFᵢ is the rank position of the i-th failure, n=total tests, m=total failures. Random baseline expected APFD = 0.5. Our system: 88.8% macro avg across all projects.',
+    code:'from tcp.core.eval.metrics import apfd, apfdc, budget_recall, optimal_order, ttff\nfailed    = [False, True, False, False, True]\ndurations = [10.0, 2.0, 5.0, 1.0, 2.0]\napfd(failed)                             # → 0.4\napfdc(failed, durations)                 # → 0.25\nttff(failed, durations)                  # → 12.0   (10 s + 2 s)\nbudget_recall(failed, durations, 0.75)   # → 0.5\noptimal_order(failed, durations)         # → [1, 4, 0, 2, 3]',
+    notes:'Every function raises ValueError for a job without failures, where the metrics are undefined; the harness scores only failing jobs with at least 6 tests. Durations must be finite, non-negative and sum to more than 0. In E1 a random order averaged about 50% APFD (50.0 / 49.1 / 52.0% on okhttp / cloudify / titan).',
   },
   baselines: {
     layer:'Eval', lc:'#be123c', lbg:'#fff1f2',
     name:'baselines.py',
-    purpose:'Four comparison rankers that set lower bounds. Our system must beat all of them significantly — especially recently_failed, the strongest baseline.',
-    input:'Test list + optional historical data (recently_failed only)',
-    output:'Reordered test list per baseline strategy',
+    purpose:'Baseline rankers for E1, each following the harness Ranker protocol. Ties keep the original order, so a ranker without history behaves like OriginalOrder.',
+    input:'A job and its tests (test_id, orig_index); finished builds via observe() for ShortestFirst and RecentlyFailed; given orders per job for FixedOrder',
+    output:'An execution order: row positions into the job\'s tests',
     fns:[
-      {n:'RandomRanker.rank(tests)',d:'Uniform random shuffle — expected APFD = 50% (theoretical lower bound)'},
-      {n:'AlphaRanker.rank(tests)',d:'Alphabetical sort — expected APFD ≈ 52% (barely above random)'},
-      {n:'DurationDescRanker.rank(tests)',d:'Longest tests first — APFD ≈ 61%; assumes long tests are flakier'},
-      {n:'RecentlyFailedRanker.rank(tests)',d:'Most-recently-failed first — APFD ≈ 92.5% (strongest baseline to beat)'},
+      {n:'OriginalOrder',d:'The order the CI ran the tests in (orig_index)'},
+      {n:'RandomOrder(seed)',d:'A seeded random permutation; E1 averages 10 seeds'},
+      {n:'ShortestFirst()',d:'Mean past duration, shortest first; a new test gets the median estimate of the job\'s known tests'},
+      {n:'RecentlyFailed(alpha=0.8)',d:'score ← α·failed + (1 − α)·score (Kim and Porter, 2002); 0.8 is the value RTPTorrent publishes'},
+      {n:'FixedOrder(name, orders)',d:'Replays a given order per job, e.g. from rtptorrent.read_published_orders(); a job without an order raises KeyError'},
     ],
-    code:'rf = RecentlyFailedRanker(history_db)\nranked = rf.rank(tests)\n# okhttp APFD ≈ 92.8%  ← strongest baseline\n\n# Our TCP-Full beats it:\n# okhttp APFD = 93.9%, APFDc = 88.0% (+1.9pp)',
-    notes:'recently_failed is strong because CI failures cluster (flaky tests fail repeatedly). Our 1–3% APFD gain over it comes from R(t) signal catching new failures on changed code paths. The bigger APFDc gain (+7–9%) comes from cost-aware ranking.',
+    code:'from tcp.core.eval.baselines import OriginalOrder, RandomOrder, RecentlyFailed, ShortestFirst\nfrom tcp.core.eval.harness import replay\nfor ranker in [OriginalOrder(), RandomOrder(seed=0), ShortestFirst(), RecentlyFailed(alpha=0.8)]:\n    per_job = replay(ranker, jobs, runs, split="test")\n# E1, okhttp test window (215 jobs), mean APFD %:\n# original 55.1 · random 50.0 (10 seeds) · shortest_first 10.8\n# recently_failed 92.8 · p_only 93.9 · optimal 98.9',
+    notes:'recently_failed is the baseline to beat: in E1 P-only was not significantly better than it on any gate project (okhttp p = 0.074, cloudify 0.97, titan 0.22), and the full P+R+C model is on par with it on macro APFDc (84.22% vs 84.18%). Our RecentlyFailed learns from every earlier build; RTPTorrent\'s published recently-failed orders use only failing jobs.',
   },
   stats: {
     layer:'Eval', lc:'#be123c', lbg:'#fff1f2',
     name:'stats.py',
-    purpose:'Statistical significance testing — proves our APFD improvements are not random fluctuation. Two-sided Wilcoxon signed-rank test + Vargha-Delaney A12 effect size.',
-    input:'Two arrays of per-job APFD scores: [our_ranker_scores] vs [baseline_scores] — paired by job_id',
-    output:'Wilcoxon p-value, A12 effect size (0.5=no effect, 0.71=large), and significance verdict',
+    purpose:'Paired comparison of two rankers on the same jobs: two-sided Wilcoxon signed-rank p-value, Vargha–Delaney A12 effect size, and win/loss counts.',
+    input:'Two equal-length arrays of per-job metric values; a[k] and b[k] come from the same job',
+    output:'dict: jobs, mean_a, mean_b, mean_diff, wins, losses, p, a12, magnitude',
     fns:[
-      {n:'wilcoxon_test(a, b)',d:'Paired signed-rank test — nonparametric, appropriate for non-normal CI metrics'},
-      {n:'a12_effect_size(a, b)',d:'Vargha-Delaney A12 = P(a > b): probability our ranker beats baseline on a random job'},
-      {n:'significance_report(results)',d:'Formats Gate-PASS / Gate-FAIL verdict for all ranker × baseline pairs'},
+      {n:'compare(a, b)',d:'scipy wilcoxon on the jobs where A and B differ (p = 1.0 if they never differ), plus A12 and its magnitude'},
+      {n:'a12(a, b)',d:'P(A > B) + 0.5·P(A = B), computed from ranks'},
+      {n:'a12_magnitude(value)',d:'|A12 − 0.5| < 0.06 negligible, < 0.14 small, < 0.21 medium, else large (A12_THRESHOLDS)'},
     ],
-    code:'p, a12 = wilcoxon_test(tcp_apfd, baseline_apfd)\n# okhttp:   p=1.3e-35, A12=0.97  → PASS (large)\n# cloudify: p=2.1e-18, A12=0.94  → PASS (large)\n# titan:    p=3.4e-09, A12=0.89  → PASS (large)\n# Gate 2: ALL projects PASS ✓',
-    notes:'A12=0.97 means: our ranker beats the baseline in 97 out of 100 randomly drawn CI job pairs. Gates: p<0.05 AND A12>0.56 (medium) required. We achieved large effect on all 3 gate projects.',
+    code:'from tcp.core.eval.stats import compare\ncompare([0.9, 0.8, 0.95, 0.7, 0.85, 0.9],\n        [0.5, 0.6, 0.4, 0.7, 0.55, 0.45])\n# → jobs 6, mean_a 0.85, mean_b 0.533, mean_diff 0.317,\n#   wins 5, losses 0, p 0.0625, a12 0.986, magnitude \'large\'\n#   (the tied job is left out of the Wilcoxon test)',
+    notes:'wins / losses count a − b > 0 / < 0, so for a lower-is-better metric such as TTFF a "win" means A was slower. Gate 2 (results/e1_baselines.md): P-only vs random p = 1.3e-35 / 4.2e-26 / 5.4e-10 and A12 = 0.97 / 0.98 / 0.83 on okhttp / cloudify / titan. Holm correction over the report\'s headline family is done in scripts/report_tables.py, not in this module.',
   },
 
   /* ── INTEGRATIONS ── */
   cli: {
     layer:'Integrations', lc:'#475569', lbg:'#f8fafc',
     name:'cli.py',
-    purpose:'Command-line interface — the primary operational entry point for using TCP in real CI environments without any pytest or GitHub Actions integration.',
-    input:'CLI arguments: --diff (unified diff text), --history-db (SQLite path), --junit-xml (optional), --budget (% threshold)',
-    output:'Reordered test list (stdout JSON) or replay/explain report (--format pretty for human-readable tables)',
+    purpose:'The tcp command (console script tcp.integrations.cli:main). Research mode ranks and explains a historical RTPTorrent build; OSS mode keeps a .tcp/ history built from test reports and ranks the next run.',
+    input:'Research: tcp rank --build <build_id> [--project] [--job] [--top] [--json], reading data/processed/<project>/ and results/e2_tuned_weights.csv. OSS: tcp init | observe | rank --reports DIR | status, with --history-dir (.tcp) and --commit or --auto-git',
+    output:'Research: per-job table of rank, score, test_id and reason, or JSON. OSS: ranked test ids as paths (default), json, text or pytest',
     fns:[
-      {n:'rank(diff, history_db)',d:'Main ranking command: rank test suite for a commit in <100 ms'},
-      {n:'replay(dataset, ranker)',d:'Runs full temporal replay; prints APFD / APFDc / cost summary table'},
-      {n:'explain(test, build_seq)',d:'Shows per-signal score breakdown for a specific test and build'},
+      {n:'main(argv=None)',d:'Parses the arguments and dispatches rank, init, observe or status; returns the exit code'},
+      {n:'rank_build(project, build_id, *, jobs, runs, weights, fm_cfg=None, change_context=None, job_id=None, top_n=None)',d:'Replays only the builds before the target\'s build_seq, then explains each job of the target build with explain_job'},
+      {n:'load_project_weights(project, weights_csv, *, arm="p_r_c")',d:'Validation-tuned weights for the project from the CSV, else DEFAULT_WEIGHTS (1, 0.5, 0.25, 1e-3)'},
+      {n:'build_parser()',d:'argparse definition of the subcommands and their flags'},
+      {n:'_cmd_observe(args)',d:'tcp observe: parses junit, pytest-json or csv reports and adds them to the OSSState history'},
+      {n:'_cmd_rank_oss(args)',d:'tcp rank --reports: observes the last run\'s reports, then ranks the test ids with OSSState.rank()'},
     ],
-    code:'# Rank tests for the current commit:\npython -m tcp.cli rank \\\n  --diff "$(git diff HEAD~1)" \\\n  --history-db .tcp/history.db\n# → ["TLSHandshakeTest","RetryTest","AuthTest",...]',
-    notes:'Outputs JSON (machine-readable) by default; --pretty flag for human-readable tables. --budget 25 filters output to top-25% of test suite. Designed for one-line CI script integration: pipe output to your test runner.',
+    code:'# Research mode: rank and explain one historical build\ntcp rank --build <build_id> --project okhttp --top 10\ntcp rank --build <build_id> --project okhttp --json\n\n# OSS mode: history in .tcp/\ntcp init --project my-service\ntcp rank --reports build/test-results/ --auto-git > ranked.txt\n#   ingests the last run\'s reports, then prints the ranked test ids\ntcp status',
+    notes:'tcp rank --build tunes nothing: it replays history strictly before the target build (refitting P along the way, as the experiments do) and reads the tuned weights from results/e2_tuned_weights.csv. There is no replay or explain subcommand: experiments run from experiments/*.py, and explanations come with tcp rank. OSS mode is outside the thesis evaluation and uses the weights in .tcp/config.yaml (default 1, 0.5, 0.25, 1e-3), not tuned ones.',
   },
   pytest_plugin: {
     layer:'Integrations', lc:'#475569', lbg:'#f8fafc',
-    name:'pytest plugin',
-    purpose:'Planned pytest integration — automatically reorders test collection using the TCP ranker before pytest executes tests. Zero infrastructure changes in the test code itself.',
-    input:'pytest session object (via conftest plugin hooks); --tcp-history-db and --tcp-diff CLI options',
-    output:'Reordered pytest.Item collection — test runner executes in TCP priority order',
+    name:'pytest_plugin.py',
+    purpose:'pytest plugin, registered through the pytest11 entry point in pyproject.toml. With --tcp it reorders the collected tests using the .tcp/ history; with --tcp-observe it adds the run\'s results to that history.',
+    input:'Collected pytest items (nodeids) and the OSSState history in --tcp-history (default .tcp/); options --tcp, --tcp-history, --tcp-observe, --tcp-auto-git',
+    output:'items reordered in place (ranked ids first, any others after in collected order); with --tcp-observe, an updated history on disk',
     fns:[
-      {n:'pytest_collection_modifyitems()',d:'Hook: reorders items list in-place using FusionRanker.rank()'},
-      {n:'pytest_runtest_logreport(report)',d:'Hook: calls ranker.observe(test, outcome) after each test result'},
-      {n:'pytest_configure(config)',d:'Registers --tcp-history-db and --tcp-diff options; validates paths'},
+      {n:'pytest_addoption(parser)',d:'Registers --tcp, --tcp-history DIR, --tcp-observe and --tcp-auto-git'},
+      {n:'pytest_collection_modifyitems(session, config, items)',d:'With --tcp and a non-empty history: OSSState.rank() on the nodeids, then items[:] = reordered'},
+      {n:'pytest_runtest_logreport(report)',d:'Collects each call-phase result: nodeid, failed, skipped, duration'},
+      {n:'pytest_sessionfinish(session, exitstatus)',d:'With --tcp-observe: OSSState.observe() on the collected results, then save()'},
     ],
-    code:'# After release:\n# pip install pytest-tcp\n\n# Then just:\n# pytest --tcp \\\n#        --tcp-history-db=.tcp/history.db\n# → tests reordered automatically',
-    notes:'Status: hooks designed, implementation planned post-thesis. Will be distributed as pytest-tcp on PyPI. No test-infrastructure changes needed in test files — just install and add one pytest flag.',
+    code:'# pip install -e .    registers the plugin (pytest11 entry point)\npytest --tcp --tcp-history .tcp/ --tcp-observe --tcp-auto-git\n# first run: no history, so the collected order is kept; results are recorded\n# later runs: tests reordered by OSSState.rank() (FusionRanker on P, R, C)',
+    notes:'Opt-in: without --tcp, or with an empty history, pytest keeps its collected order. Test ids are pytest nodeids (method level), so the history should come from --tcp-observe; tcp observe --format pytest-json aggregates to class level by default and would not match. Not part of the thesis evaluation.',
   },
   github_action: {
     layer:'Integrations', lc:'#475569', lbg:'#f8fafc',
-    name:'GitHub Action',
-    purpose:'Planned GitHub Actions integration — a drop-in YAML step that ranks tests before any test runner executes, with automatic history caching between CI runs.',
-    input:'GitHub push/PR event context (commit SHA, before-SHA for diff generation)',
-    output:'RANKED_TESTS env variable exported to $GITHUB_OUTPUT; test runner picks up new order',
+    name:'action.yml',
+    purpose:'Composite GitHub Action in .github/actions/tcp-action/: sets up Python, installs tcp, feeds the last run\'s test reports into the history and writes the ranked test list to a file for later steps.',
+    input:'inputs: reports-dir (test-results/), report-format (junit), history-dir (.tcp), output-file (.tcp-ranked-tests), output-format (paths), commit, auto-git (true), python-version (3.11)',
+    output:'outputs: ranked-tests (path of the ranked-list file) and test-count (its line count), written via $GITHUB_OUTPUT',
     fns:[
-      {n:'action.yml',d:'Action manifest: inputs (history-db-path, budget-pct), runs: docker'},
-      {n:'entrypoint.sh',d:'Calls tcp.cli rank; exports RANKED_TESTS to $GITHUB_OUTPUT'},
-      {n:'restore-history step',d:'Uses actions/cache to persist .tcp/history.db between workflow runs'},
+      {n:'inputs',d:'reports-dir, report-format, history-dir, output-file, output-format, commit, auto-git, python-version'},
+      {n:'outputs',d:'ranked-tests ← steps.rank.outputs.ranked-file; test-count ← steps.rank.outputs.test-count'},
+      {n:'runs (composite)',d:'actions/setup-python@v5 → pip install tcp-prioritize, falling back to pip install -e . → tcp rank --reports … --output-format … > output-file'},
     ],
-    code:'# .github/workflows/test.yml\n- uses: srec-aiads/tcp-action@v1\n  with:\n    history-db: .tcp/history.db\n    budget-pct: 25   # run only top 25%\n- run: mvn test -Dtest=$RANKED_TESTS',
-    notes:'Status: planned for open-source release post-thesis submission (early 2027). Target: 2 lines of YAML to add TCP to any Java/Python project on GitHub Actions. APFD dashboard comment planned for each PR.',
+    code:'# .github/workflows/test.yml\n- uses: actions/cache@v4        # the action does not persist .tcp/ itself\n  with:\n    path: .tcp\n    key: tcp-history-${{ github.run_id }}\n    restore-keys: tcp-history-\n- id: tcp\n  uses: ./.github/actions/tcp-action\n  with:\n    reports-dir: test-results/\n    history-dir: .tcp\n- run: cat "${{ steps.tcp.outputs.ranked-tests }}"',
+    notes:'history-dir has to be cached between workflow runs, or every run starts from an empty history. If reports-dir does not exist, the step ranks from history alone. The first install command asks PyPI for tcp-prioritize, which is not this project\'s package name (pyproject.toml: tcp); the fallback pip install -e . works only in a checkout of this repository. Not part of the thesis evaluation.',
   },
 };
 
 var LAYERS = {
   ingest: {
     name:'Ingest', lc:'#2563eb', lbg:'#eff6ff',
-    purpose:'The entry point of the pipeline. Responsible for loading, parsing, and joining all raw data sources into one unified representation. Nothing downstream executes until clean, validated, temporally-ordered data exists.',
-    input:'RTPTorrent Parquet files (4.1 GB) · git diff text · JUnit XML reports (live use)',
-    output:'Unified DataFrame: one row per (job_id × test_name), columns: build_seq, outcome, duration_ms, diff_tokens',
+    purpose:'The entry point of the pipeline: adapters turn raw CI data into the two common-schema tables, jobs and test_runs. The RTPTorrent adapter feeds the thesis experiments; the JUnit, pytest and CSV adapters feed OSS mode.',
+    input:'RTPTorrent v1.0 CSV files · bare Git repositories · JUnit XML, pytest report-log or CSV reports (OSS mode)',
+    output:'jobs (one row per CI job) and test_runs (one row per job × test class), checked by schema.validate_pair · the Gate 1 report',
     mods:['rtptorrent.py','git_diffs.py','junit_xml.py','join_report.py'],
-    connects:'→ Signals layer: joined DataFrame feeds all three signal computers (history.py, change.py, cost.py)',
-    invariant:'build_seq is strictly monotone in the output — enforced by validate_no_leakage(); raises ValueError immediately if violated.',
+    connects:'→ Signals layer: history.py, change.py and cost.py read only jobs and test_runs (plus change_context.py tokens for R)',
+    invariant:'build_seq never goes back in seq order and sibling jobs of one build share one build_seq; validate_pair() raises SchemaError otherwise.',
   },
   signals: {
     name:'Signals', lc:'#7c3aed', lbg:'#f5f3ff',
-    purpose:'Computes the three raw signals P(t), R(t), C(t) from strictly-past data only (build_seq < B). These are the numeric primitives that the Fusion engine combines into a final score.',
-    input:'Historical outcomes per test (strictly build_seq < current build B) · current commit diff tokens',
-    output:'P-features (6 floats → XGBoost) · R(t) ∈ [0,1] (change relevance) · C(t) in seconds (execution cost)',
-    mods:['history.py (→ P-features)','change.py (→ R)','cost.py (→ C)'],
-    connects:'→ Models layer: history features feed XGBoost   → Fusion layer: R and C feed FusionRanker directly',
-    invariant:'All computations use strictly build_seq < B — zero future data accessed. The harness enforces this at the outer loop level too.',
+    purpose:'Per-test signals computed from strictly earlier builds (build_seq < b): history features for P, change relevance R and cost C. Each lives in its own module so the ablation can switch it off.',
+    input:'Finished builds\' jobs and test runs (via observe) · the current job\'s changed files and diff/test tokens',
+    output:'15 history features (→ P) · R(t) ∈ [0, 1], the mean of 4 components · C(t) in seconds (median of the last 5 runs)',
+    mods:['history.py (→ P features)','change.py (→ R)','cost.py (→ C)'],
+    connects:'→ Models layer: history features feed FailureModel   → Fusion layer: R and C feed FusionRanker',
+    invariant:'features() for build b raises ValueError once b has been observed, and observe() must see builds in increasing build_seq. tests/test_no_leakage.py checks all three signals.',
   },
   models: {
     name:'Models', lc:'#0d9488', lbg:'#f0fdfa',
-    purpose:'Houses the ML model (XGBoost failure classifier) and the common table schema (column contracts in schema.py). Converts raw history features into uncalibrated failure risk scores P(t) and enforces data integrity throughout.',
-    input:'Feature vectors [ewma_fast, ewma_slow, recency, streak, fail_rate, run_count] from history.py · raw dicts from Ingest',
-    output:'P(t) ∈ [0,1] failure probability per test · validated Job, Run, TestResult objects across all layers',
-    mods:['failure_model.py (→ P)','schema.py (type safety)'],
-    connects:'→ Fusion layer: P(t) is one of three inputs to FusionRanker._score()',
-    invariant:'Model trained only on 60% training split; never sees validation or test data during fit(). Retrains every 50 builds in replay mode.',
+    purpose:'The failure model P (XGBoost on history features, refit every 50 jobs) and the common schema that every layer reads. P is an uncalibrated risk score used to order tests.',
+    input:'History feature matrix from TestHistory · jobs and test_runs DataFrames from Ingest',
+    output:'Risk score P(t) per test (uncalibrated) · SchemaError when a table breaks the column contract',
+    mods:['failure_model.py (→ P)','schema.py (JOBS / TEST_RUNS contract)'],
+    connects:'→ Fusion layer: FailureModel.predict() supplies P to fuse_scores()',
+    invariant:'Expanding window: each refit uses all runs recorded before the current build, never the job being ranked or its siblings. Until 10 failing runs are seen, P falls back to ewma_fast.',
   },
   fusion: {
     name:'Fusion', lc:'#b45309', lbg:'#fffbeb',
-    purpose:'The core scoring and ranking engine — the primary intellectual contribution of TCP. Combines P, R, C via a log-linear formula and outputs a test priority order that maximises early failure detection while minimising execution cost.',
-    input:'P(t), R(t), C(t) for all n tests in the current CI suite · tuned weights α, β, γ',
-    output:'List[test_name] ordered by score = α·logP + β·log(ε+R) − γ·logC (descending)',
-    mods:['engine.py — FusionRanker (rank, tune, observe)','explain.py (per-test score breakdown)'],
-    connects:'→ Eval layer: harness.py calls ranker.rank() for each job in the replay loop',
-    invariant:'Weights α, β, γ tuned on validation APFDc only. Test split is never touched during tune(). ε=1e-6 prevents log(0).',
+    purpose:'Log-linear fusion of P, R and C into one score per test, plus a one-line explanation of each rank. Every ablation arm is the same FusionRanker with some weights set to 0.',
+    input:'P(t), R(t), C(t) for the job\'s tests · FusionWeights α, β, γ, ε tuned on validation',
+    output:'Tests ordered by score = α·log P + β·log(ε + R) − γ·log C (descending; ties in original order) · RankedTest explanations',
+    mods:['engine.py — FusionRanker, fuse_scores, tune_fusion_weights','explain.py (per-test explanations)'],
+    connects:'→ Eval layer: replay() calls FusionRanker.order() for each scored job and observe() after each build',
+    invariant:'Weights are tuned per project on the validation window only (collect_validation_signals never reads the test split); α is fixed at 1.',
   },
   eval: {
     name:'Eval', lc:'#be123c', lbg:'#fff1f2',
-    purpose:'Implements the full temporal replay evaluation: simulates what would happen if TCP were deployed live from day 1 of CI history, measures all metrics rigorously, and runs statistical significance tests.',
-    input:'Full joined DataFrame (all projects, all builds) · a ranker object implementing the rank() / observe() protocol',
-    output:'Per-job APFD, APFDc, TTFF, recall@10/25/50% · Wilcoxon p-values · A12 effect sizes per baseline comparison',
-    mods:['harness.py (temporal replay)','metrics.py (APFD/APFDc/TTFF)','baselines.py (4 comparison rankers)','stats.py (Wilcoxon + A12)'],
-    connects:'→ Integrations layer: CLI "replay" command calls harness.run() and prints the results table',
-    invariant:'Test split data is never passed to tune() or train(). Frozen after validation phase — strictly evaluation-only.',
+    purpose:'Temporal replay over each project\'s history, per-job metrics, baselines, paired statistics and the fail-fast cost model. Every reported number comes from these modules via experiments/*.py.',
+    input:'jobs and test_runs (common schema) · any ranker with order() and observe()',
+    output:'Per-job APFD, APFDc, TTFF, recall at 10/25/50% · Wilcoxon p and A12 per comparison · fail-fast savings (budget.py)',
+    mods:['harness.py (temporal replay)','metrics.py (APFD/APFDc/TTFF/recall)','baselines.py (original, random, shortest-first, recently-failed, fixed)','stats.py (Wilcoxon + A12)','budget.py (fail-fast savings)'],
+    connects:'→ results/: experiments/*.py call replay() and write the CSVs; the CLI runs no evaluation',
+    invariant:'A ranker observes a build only after all its jobs are scored; splits are 60/10/30 in build_seq order, cut between builds, never shuffled.',
   },
   integrations: {
     name:'Integrations', lc:'#475569', lbg:'#f8fafc',
-    purpose:'Surfaces TCP functionality to real CI environments. Provides CLI access today, with pytest plugin and GitHub Action planned for post-thesis open-source release.',
-    input:'User commands (CLI flags) · pytest session events · GitHub Actions workflow context',
-    output:'Reordered test list (JSON) · evaluation summary reports · PR APFD dashboard (planned)',
-    mods:['cli.py (rank, replay, explain)','pytest plugin (runners/__init__.py — planned)','GitHub Action (post-thesis — planned)'],
-    connects:'← Calls all layers: CLI orchestrates Ingest → Signals → Models → Fusion → Eval as a full pipeline',
-    invariant:'No model training or weight tuning happens inside Integrations — it only calls pre-trained / pre-tuned artefacts loaded from disk.',
+    purpose:'User-facing entry points: the tcp CLI, a pytest plugin and a composite GitHub Action. The report describes tcp rank --build; the OSS commands, the plugin and the Action are not evaluated in the thesis.',
+    input:'CLI flags · test reports (JUnit XML, pytest report-log, CSV) · pytest collection · GitHub workflow inputs',
+    output:'Explained rankings (text or JSON) · ranked test-id lists · reordered pytest items',
+    mods:['cli.py (rank, init, observe, status)','oss_state.py (OSSState history)','runners/pytest_plugin.py','.github/actions/tcp-action/action.yml'],
+    connects:'← Calls Ingest (adapters, change context) and Core (FusionRanker, explain_job); imports flow integrations → ingest → core only',
+    invariant:'No weight tuning happens here: research mode reads results/e2_tuned_weights.csv and OSS mode uses the weights in .tcp/config.yaml.',
   },
 };
 
