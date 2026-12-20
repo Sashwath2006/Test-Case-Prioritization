@@ -28,7 +28,7 @@ Prior techniques usually answer one or two of these questions inside a single mo
 
 - Many change-aware techniques depend on code coverage or language-specific analysis, which ties them to one ecosystem.
 - Learning from CI history invites leakage. Jobs of the same build run at the same time, so a model that learns from a sibling job's outcome uses information a real CI system would not yet have.
-- Among the studies reviewed in Chapter 2, savings are reported as metric gains, time reductions or compute savings. One study nets out the prioritizer's own running time [14], and none reports its savings as emissions.
+- Among the studies reviewed in Chapter 2, savings are reported as metric gains, time reductions or compute savings. One study charges the prioritizer's running time where it exceeds the build time [14], and none reports its savings as emissions.
 
 ---
 

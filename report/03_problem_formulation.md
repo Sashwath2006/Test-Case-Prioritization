@@ -154,7 +154,7 @@ The RTPTorrent adapter (`ingest/rtptorrent.py`) normalizes these files into the 
 
 - **Unit.** A test is a test class, because RTPTorrent does not log test methods. A class is failed when `failures + errors > 0` and skipped when `skipped >= count`. Negative durations are clamped to 0, and all durations are floored at 0.01 s so that $\log C$ is finite.
 - **Commits.** A job can build several commits, so its changed files are the union of their files, and its `commit_sha` is the newest of them according to Git. Jobs without any commit mapping are dropped: 43.7% of `okhttp`'s raw jobs and a few percent elsewhere.
-- **Order and builds.** There are no timestamps, so `seq` is the rank of `job_id`. Jobs at most 10 identifiers apart that built exactly the same commits form one inferred build, and `build_seq` is the rank of the build. Checked against the Travis build identifiers available for failing jobs, the inference never splits a Travis build, which is the property that matters for leakage. It merges a few, such as a push build and a pull-request build of the same commits started moments apart, which only hides a little history.
+- **Order and builds.** RTPTorrent carries no timestamps (they are available only by joining TravisTorrent [18], which this thesis does not do), so `seq` is the rank of `job_id`. Jobs at most 10 identifiers apart that built exactly the same commits form one inferred build, and `build_seq` is the rank of the build. Checked against the Travis build identifiers available for failing jobs, the inference never splits a Travis build, which is the property that matters for leakage. It merges a few, such as a push build and a pull-request build of the same commits started moments apart, which only hides a little history.
 - **Flags.** `is_offender` marks a job that broke a run of green builds (a new regression), and `is_pr` marks a pull-request job.
 
 For the four projects used, the evaluated jobs were built from commits dated June 2012 to August 2016.
@@ -169,14 +169,14 @@ Candidate projects had to pass eight data-quality checks before any modelling be
 |---|---:|---|
 | Commits found in the Git repository | ≥ 95% | $R$ needs each job's diff and the test sources at that commit |
 | Jobs with changed files | ≥ 70% | $R$ is uninformative for a job with no changed files |
-| Failing jobs | ≥ 100 | Enough failures to train $P$, tune on validation, and test with statistical power [26] |
+| Failing jobs | ≥ 100 | Enough failures to train $P$, tune on validation, and test with statistical power (Yaraghi et al. [26] required at least 50 failed builds) |
 | Median distinct test classes per job | ≥ 20 | Ordering matters only when there are enough tests to order |
 | Raw durations > 0 s | ≥ 80% | $C$, APFDc and TTFF need real durations |
 | Duration spread ($p_{90}/p_{10}$) | > 5 | The cost signal needs differences in cost to exploit |
 | Sampled jobs in commit-date order | ≥ 90% | Validates `seq` as a proxy for time (50 jobs sampled with seed 0) |
 | Travis builds split by the build inference | 0 | A split build would let a job learn from a concurrent sibling |
 
-Three projects pass every check and form the benchmark. `HikariCP` passes seven but has a median of only 14 distinct test classes per job, so it is used as the development project: code was written and debugged on it, and its results are reported but kept outside the Holm family. Earlier candidates were dropped for documented reasons: `DSpace` has too few failing jobs, `sling`'s repository is no longer available, and `jcabi-github` is missing many commits or files [14]. Chojnacki and Madeyski independently report 941 CI cycles for `titan` and an average of 14.1 test cases per cycle for `HikariCP` [14], which agrees with the counts here. Table 3.3 summarises the four projects; the Gate 1 table in §5.1 gives every value.
+Three projects pass every check and form the benchmark. `HikariCP` passes seven but has a median of only 14 distinct test classes per job, so it is used as the development project: code was written and debugged on it, and its results are reported but kept outside the Holm family. Earlier candidates were dropped: `DSpace` fails Gate 1 for too few failing jobs, while `sling`'s repository is no longer available and `jcabi-github` is missing many cycles, commits or files, the reasons Chojnacki and Madeyski give for excluding them [14]. Chojnacki and Madeyski independently report 941 CI cycles for `titan` and 1,577 for `HikariCP`, with a mean of 14.1 test cases per cycle on `HikariCP` (the median here is 14) [14], which agrees with the job counts here. Table 3.3 summarises the four projects; the Gate 1 table in §5.1 gives every value.
 
 *Table 3.3: Projects used in the evaluation (`results/phase1_join_report.md`).*
 
