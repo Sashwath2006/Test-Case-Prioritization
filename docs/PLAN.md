@@ -89,7 +89,7 @@ Writing starts before this phase: draft Ch 1 (introduction) and Ch 2 (literature
 - [x] Ch 1 introduction, Ch 2 literature review, Ch 3 problem formulation and experimental design, with the reference list in `report/references.md` (11 Dec)
 - [x] Ch 4 implementation, Ch 5 evaluation, Ch 6 discussion, threats to validity and future work (including the product roadmap) (11 Dec, drafts)
 - [x] Abstract rewritten with the real numbers; SDG 9, plus SDG 12/13 backed by the CO₂ result (11 Dec)
-- [ ] Viva slides, about 12: problem, gap, design, E2, E4, E7, demo, limits
+- [x] Viva slides, about 12: problem, gap, design, E2, E4, E7, demo, limits (20 Dec: `report/viva_slides.pptx`, 13 slides + 3 backup, built by `report/slides/build_deck.py`)
 - [x] README with `make reproduce`; pinned dependencies; results CSVs committed (10 Dec)
 - [ ] 3-minute recorded demo as a backup for the viva
 - [ ] Proofread and submit Sun 27 Dec
