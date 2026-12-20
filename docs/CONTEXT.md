@@ -2,7 +2,7 @@
 
 Background for anyone picking this project up, Sashwath or an AI agent. Read it with [`AGENTS.md`](../AGENTS.md) (rules for working on the code), [`PLAN.md`](PLAN.md) (scope and schedule) and [`ARCHITECTURE.md`](ARCHITECTURE.md) (code layout and design decisions). [`PRODUCT.md`](PRODUCT.md) covers what happens after the thesis.
 
-Last updated: Fri 11 Dec 2026.
+Last updated: Sun 20 Dec 2026.
 
 ## The project in plain words
 
@@ -65,7 +65,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
   - `notes/`: private working notes (schedule, open personal questions). Git-ignored, never pushed.
   - `scripts/fetch_rtptorrent.sh`: resumable download with MD5 and zip checks.
 
-## Status on 11 Dec 2026
+## Status on 20 Dec 2026
 
 Phases 1–4 are complete (Gates 1–4 passed):
 
@@ -90,14 +90,16 @@ Phases 1–4 are complete (Gates 1–4 passed):
   - P is described as an uncalibrated risk score and the `FailureModel` window as expanding; seven threats to validity added (fail-fast assumption, split placement, overhead scope, multiple comparisons, `titan` dominance, tie-breaking without a zero weight, uncalibrated P).
   - `scripts/report_tables.py` → `results/e2_holm_and_naming.csv` backs the report-only numbers (`tests/test_report_tables.py`).
   - Chapters 1–3 drafted (`report/01_introduction.md`, `02_literature_review.md`, `03_problem_formulation.md`) with 33 IEEE references in `report/references.md`, each checked against Crossref (DataCite for the Zenodo dataset).
+- **Post-freeze product commits (17 Dec):** ten commits from a separate session added OSS adapters (`ingest/junit_xml.py`, `pytest_json.py`, `generic_csv.py`), `integrations/oss_state.py` (`.tcp/` Parquet history), CLI subcommands (`init`, `observe`, `oss-rank`), a pytest plugin with a `pytest11` entry point, `.github/actions/tcp-action/`, `docs/dashboard.html`, `docs/showcase.html`, `CONTRIBUTING.md`, `docs/getting-started.md` and a rewritten README. `tcp.core`, `experiments/`, `configs/` and the RTPTorrent/Git adapters are unchanged since `dee67d6`, and `tcp rank --project HikariCP --build 72150503 --top 5` still prints the §5.6 output exactly.
+- **20 Dec:** Table 2.1 checked against full texts for 8 of 16 works (the rest in progress; Bertolino et al. and Mehta et al. are behind ACM's bot wall, marked †). README and showcase claims corrected to match the report: P as an uncalibrated risk score, expanding-window retraining, per-project weight tuning, the naming-rule result, the E7 mid-scenario money ($43.00, not $72.68) and CO₂e (0.77 kg, not 0.72), and the fail-fast assumption.
 
 Not done:
 
-- Verifying Table 2.1's prior-work cells against the full papers (marked `TODO(verify)` in `report/02`), the slide deck built from the `report/07` outline, the 3-minute demo recording, proofreading, and submission (Sun 27 Dec). Figures for E2, E4 and E7 exist in `report/figures/`.
+- Finishing Table 2.1 (8 rows still being checked; `TODO(verify)` in `report/02`), the slide deck built from the `report/07` outline, the 3-minute demo recording, proofreading, and submission (Sun 27 Dec). Figures for E2, E4 and E7 exist in `report/figures/`.
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 150 tests, all passing on 11 Dec (`make format lint test` green; `tests/test_report_tables.py` added). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
+Tests: 181 tests, all passing on 20 Dec (`make lint test` green; 31 added on 17 Dec for the OSS adapters and `OSSState`). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 
@@ -118,6 +120,7 @@ Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A histo
 - **10 Dec 2026, Phase 4 & Gate 4 feature freeze.** E4, E6, `explain.py` + `tcp rank --build <id>`, and E7 (`configs/cost.yaml`, `core/eval/budget.py`) completed and verified; Gate 4 feature freeze locked.
 - **11 Dec 2026, Phase 5 report hardening.** Code stays frozen at `dee67d6`; only the report, docs, and the new report-tables script change. Headline statistics use Holm–Bonferroni over a declared 54-test family (`p_r`, `p_c`, `p_r_c` × {`p_only`, `recently_failed`} × {APFD, APFDc, TTFF} × 3 main projects, failing jobs). The language-neutrality claim is narrowed to "naming rules add little on RTPTorrent", not cross-language generalization. P is reported as an uncalibrated risk score; verbatim CLI output keeps its "fail risk" label. Fixes that need code (a zero in the weight grid, saved full grids, per-component R weights, P calibration, timing the Git preprocessing in E7) are future work, not post-freeze changes.
 - **11 Dec 2026, Chapters 1–3.** Citations are IEEE-numbered by first appearance across Ch 1–3, with one list in `report/references.md` (Ch 4–7 cite nothing yet). Literature claims rest on each paper's abstract and evaluation setup; Table 2.1 marks a prior-work cell "–" when the sources consulted do not describe it, and the positioning claim is that no reviewed study combines all four criteria, not that the thesis introduces a new signal. Ch 3 records that the 54-test Holm family was fixed while writing the report, after the experiments ran.
+- **20 Dec 2026, post-freeze product code.** The 17 Dec product commits stay on `main` (they break the AGENTS.md rule of no product work before submission, but they do not touch any code the results depend on). The thesis freeze check is now `git diff --quiet dee67d6 -- src/tcp/core experiments configs src/tcp/ingest/rtptorrent.py src/tcp/ingest/change_context.py src/tcp/ingest/git_diffs.py`, instead of all of `src/`. Ch 6 names the prototypes as unevaluated. Public docs (README, showcase, dashboard) must not claim more than the report: no calibrated P, no cross-language generalization, savings only under fail-fast CI.
 
 ## Ideas considered on 8 Dec (not in scope)
 
