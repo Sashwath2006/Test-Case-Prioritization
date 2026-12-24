@@ -90,6 +90,7 @@ def pytest_collection_modifyitems(  # type: ignore[name-defined]
         return
 
     try:
+        from tcp.ingest.pytest_json import nodeid_to_test_id
         from tcp.integrations.oss_state import OSSState, get_git_info
     except ImportError:
         return  # tcp not installed
@@ -98,9 +99,13 @@ def pytest_collection_modifyitems(  # type: ignore[name-defined]
     if state.n_builds == 0:
         return  # empty history — first run
 
-    # Build the test-id list from collected items
-    # Use pytest's nodeid as the test_id — consistent with pytest_json adapter
-    test_ids = [item.nodeid for item in items]
+    # Group the collected items under the history's test ids, using the same mapping
+    # as `tcp observe --format pytest-json`: one group per class (or module) at the
+    # default class level, one per test at method level.
+    level = state.config.test_id_level
+    groups: dict[str, list[pytest.Item]] = {}
+    for item in items:
+        groups.setdefault(nodeid_to_test_id(item.nodeid, level), []).append(item)
 
     # Optionally auto-detect git info
     commit_sha = ""
@@ -110,24 +115,15 @@ def pytest_collection_modifyitems(  # type: ignore[name-defined]
         commit_sha = git_info.get("commit_sha", "")
         changed_files = git_info.get("changed_files")
 
-    ranked_ids = state.rank(test_ids, commit_sha=commit_sha, changed_files=changed_files)
+    ranked_ids = state.rank(list(groups), commit_sha=commit_sha, changed_files=changed_files)
 
-    # Build a map nodeid → item (duplicates kept by first occurrence)
-    id_to_item: dict[str, pytest.Item] = {}
-    for item in items:
-        id_to_item.setdefault(item.nodeid, item)
-
+    # Ranked groups first, each keeping its collected order; then any group that
+    # rank() did not return (shouldn't happen, but be safe).
     reordered: list[pytest.Item] = []
-    seen: set[str] = set()
     for tid in ranked_ids:
-        if tid in id_to_item and tid not in seen:
-            reordered.append(id_to_item[tid])
-            seen.add(tid)
-
-    # Append any items that weren't in ranked_ids (shouldn't happen, but be safe)
-    for item in items:
-        if item.nodeid not in seen:
-            reordered.append(item)
+        reordered.extend(groups.pop(tid, []))
+    for rest in groups.values():
+        reordered.extend(rest)
 
     items[:] = reordered
 
@@ -140,7 +136,7 @@ _session_results: list[dict] = []
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:  # type: ignore[name-defined]
-    """Collect per-test call results for auto-observe."""
+    """Collect per-test call results (keyed by nodeid) for auto-observe."""
     if report.when != "call":
         return
     _session_results.append(
@@ -157,13 +153,16 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:  # type: ignore
 def pytest_sessionfinish(  # type: ignore[name-defined]
     session: pytest.Session, exitstatus: int
 ) -> None:
+    results = list(_session_results)
+    _session_results.clear()  # also when not observing, so results never pile up
     if not session.config.getoption("--tcp-observe"):
         return
-    if not _session_results:
+    if not results:
         return
 
     history_dir = Path(session.config.getoption("--tcp-history"))
     try:
+        from tcp.ingest.pytest_json import records_at_level
         from tcp.integrations.oss_state import OSSState, get_git_info
     except ImportError:
         return
@@ -177,9 +176,8 @@ def pytest_sessionfinish(  # type: ignore[name-defined]
 
     state = OSSState.load(history_dir)
     state.observe(
-        _session_results,
+        records_at_level(results, state.config.test_id_level),  # type: ignore[arg-type]
         commit_sha=commit_sha,
         changed_files=changed_files,
     )
     state.save()
-    _session_results.clear()

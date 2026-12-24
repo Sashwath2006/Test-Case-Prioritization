@@ -47,6 +47,29 @@ def _nodeid_to_class(nodeid: str) -> str:
     return left
 
 
+def nodeid_to_test_id(nodeid: str, level: TestIdLevel = "class") -> str:
+    """Map a pytest nodeid to the history's test_id at ``level``."""
+    return _nodeid_to_class(nodeid) if level == "class" else nodeid
+
+
+def records_at_level(records: list[dict], level: TestIdLevel = "class") -> list[dict]:
+    """Map method-level records (``test_id`` = pytest nodeid) to ``level``.
+
+    Durations are floored at ``MIN_DURATION_S``; at class level the records of one
+    class (or module) are aggregated. ``parse_report_log`` and the pytest plugin both
+    use this, so the plugin's ids match the ids ``tcp observe`` stores.
+    """
+    mapped = [
+        {
+            **rec,
+            "test_id": nodeid_to_test_id(rec["test_id"], level),
+            "duration_s": max(rec["duration_s"], MIN_DURATION_S),
+        }
+        for rec in records
+    ]
+    return aggregate_by_test_id(mapped) if level == "class" else mapped
+
+
 def parse_report_log(
     path: Path | str,
     *,
@@ -99,18 +122,14 @@ def parse_report_log(
             failed = outcome == "failed"
             skipped = outcome == "skipped"
 
-            test_id = _nodeid_to_class(nodeid) if level == "class" else nodeid
-
             raw_records.append(
                 {
-                    "test_id": test_id,
+                    "test_id": nodeid,
                     "failed": failed,
                     "skipped": skipped,
-                    "duration_s": max(duration, MIN_DURATION_S),
+                    "duration_s": duration,
                     "methods_run": 0 if skipped else 1,
                 }
             )
 
-    if level == "class":
-        return aggregate_by_test_id(raw_records)
-    return raw_records
+    return records_at_level(raw_records, level)

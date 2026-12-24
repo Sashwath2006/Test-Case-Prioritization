@@ -424,18 +424,18 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
 # ---------------------------------------------------------------------------
 
 
-def _load_records(reports: Path, fmt: str) -> list[dict]:
-    """Load test records from a report file/directory."""
+def _load_records(reports: Path, fmt: str, level: str = "class") -> list[dict]:
+    """Load test records from a report file/directory, with test ids at ``level``."""
     if fmt == "junit":
         from tcp.ingest.junit_xml import parse_report_dir, parse_report_file
 
         if reports.is_dir():
-            return parse_report_dir(reports)
-        return parse_report_file(reports)
+            return parse_report_dir(reports, level=level)  # type: ignore[arg-type]
+        return parse_report_file(reports, level=level)  # type: ignore[arg-type]
     if fmt == "pytest-json":
         from tcp.ingest.pytest_json import parse_report_log
 
-        return parse_report_log(reports)
+        return parse_report_log(reports, level=level)  # type: ignore[arg-type]
     if fmt == "csv":
         from tcp.ingest.generic_csv import parse_csv
 
@@ -464,13 +464,13 @@ def _resolve_git_info(args: Any) -> dict:
 def _cmd_observe(args: Any) -> int:
     from tcp.integrations.oss_state import OSSState
 
-    records = _load_records(args.reports, args.format)
+    state = OSSState.load(args.history_dir)
+    records = _load_records(args.reports, args.format, state.config.test_id_level)
     if not records:
         print(f"warning: no test records found in {args.reports}", file=sys.stderr)
         return 0
 
     git = _resolve_git_info(args)
-    state = OSSState.load(args.history_dir)
     state.observe(
         records,
         commit_sha=git.get("commit_sha", ""),
@@ -492,9 +492,9 @@ def _cmd_rank_oss(args: Any) -> int:  # noqa: C901
     from tcp.integrations.oss_state import OSSState
 
     # 1. Observe the last run's reports to update history
-    records = _load_records(args.reports, args.report_format)
-    git = _resolve_git_info(args)
     state = OSSState.load(args.history_dir)
+    records = _load_records(args.reports, args.report_format, state.config.test_id_level)
+    git = _resolve_git_info(args)
     if records:
         state.observe(
             records,
