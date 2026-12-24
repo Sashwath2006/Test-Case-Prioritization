@@ -82,7 +82,7 @@ TCP is designed for **any CI system** and **any language**: it needs only test r
 ### 1. Install
 
 ```bash
-pip install git+https://github.com/your-org/tcp.git
+pip install git+https://github.com/Sashwath2006/Test-Case-Prioritization.git
 # macOS only — XGBoost needs OpenMP:
 brew install libomp
 ```
@@ -90,8 +90,8 @@ brew install libomp
 Or from source:
 
 ```bash
-git clone https://github.com/your-org/tcp.git
-cd tcp
+git clone https://github.com/Sashwath2006/Test-Case-Prioritization.git
+cd Test-Case-Prioritization
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
@@ -201,7 +201,7 @@ jobs:
         run: mvn test   # or: pytest --junit-xml=test-results.xml
 
       # 2. TCP — observe + rank in one action
-      - uses: your-org/tcp/.github/actions/tcp-action@main
+      - uses: Sashwath2006/Test-Case-Prioritization/.github/actions/tcp-action@main
         with:
           reports-dir: target/surefire-reports   # or test-results.xml
           report-format: junit
@@ -402,8 +402,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide. Quick summary:
 
 ```bash
 # Fork + clone
-git clone https://github.com/your-org/tcp.git
-cd tcp && python3.11 -m venv .venv && source .venv/bin/activate
+git clone https://github.com/Sashwath2006/Test-Case-Prioritization.git
+cd Test-Case-Prioritization && python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 # Always green before pushing

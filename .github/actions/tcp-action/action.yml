@@ -71,7 +71,9 @@ runs:
     - name: Install tcp
       shell: bash
       run: |
-        pip install --quiet tcp-prioritize || pip install --quiet -e .
+        # tcp is not published on PyPI. GitHub checks out this whole repository for the
+        # action, so install the package from its root, three levels above the action.
+        pip install --quiet "$GITHUB_ACTION_PATH/../../.."
 
     - name: Rank tests
       id: rank

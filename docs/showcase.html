@@ -1032,8 +1032,8 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
         <div class="code-wrap" style="margin-top:12px;">
           <div class="code-lang">bash</div>
           <div class="code-block"><span class="comment"># Clone the repository</span>
-<span class="cmd">git clone</span> https://github.com/your-org/tcp.git
-<span class="cmd">cd</span> tcp
+<span class="cmd">git clone</span> https://github.com/Sashwath2006/Test-Case-Prioritization.git
+<span class="cmd">cd</span> Test-Case-Prioritization
 
 <span class="comment"># Create virtual environment and install</span>
 <span class="cmd">python -m venv</span> .venv
@@ -1119,7 +1119,7 @@ footer p:first-child { color: var(--white); font-weight: 700; font-size: 15px; }
 <span class="cmd">pytest</span> --tcp --tcp-history .tcp/ --tcp-observe tests/
 
 <span class="comment"># GitHub Action (.github/workflows/test.yml):</span>
-<span class="out">- uses: your-org/tcp/.github/actions/tcp-action@main
+<span class="out">- uses: Sashwath2006/Test-Case-Prioritization/.github/actions/tcp-action@main
   with:
     reports-dir: target/surefire-reports
     report-format: junit
@@ -1511,10 +1511,10 @@ var MODULES = {
     fns:[
       {n:'inputs',d:'reports-dir, report-format, history-dir, output-file, output-format, commit, auto-git, python-version'},
       {n:'outputs',d:'ranked-tests ← steps.rank.outputs.ranked-file; test-count ← steps.rank.outputs.test-count'},
-      {n:'runs (composite)',d:'actions/setup-python@v5 → pip install tcp-prioritize, falling back to pip install -e . → tcp rank --reports … --output-format … > output-file'},
+      {n:'runs (composite)',d:'actions/setup-python@v5 → pip install "$GITHUB_ACTION_PATH/../../.." (this repository\'s root, which GitHub downloads with the action) → tcp rank --reports … --output-format … > output-file'},
     ],
-    code:'# .github/workflows/test.yml\n- uses: actions/cache@v4        # the action does not persist .tcp/ itself\n  with:\n    path: .tcp\n    key: tcp-history-${{ github.run_id }}\n    restore-keys: tcp-history-\n- id: tcp\n  uses: ./.github/actions/tcp-action\n  with:\n    reports-dir: test-results/\n    history-dir: .tcp\n- run: cat "${{ steps.tcp.outputs.ranked-tests }}"',
-    notes:'history-dir has to be cached between workflow runs, or every run starts from an empty history. If reports-dir does not exist, the step ranks from history alone. The first install command asks PyPI for tcp-prioritize, which is not this project\'s package name (pyproject.toml: tcp); the fallback pip install -e . works only in a checkout of this repository. Not part of the thesis evaluation.',
+    code:'# .github/workflows/test.yml\n- uses: actions/cache@v4        # the action does not persist .tcp/ itself\n  with:\n    path: .tcp\n    key: tcp-history-${{ github.run_id }}\n    restore-keys: tcp-history-\n- id: tcp\n  uses: Sashwath2006/Test-Case-Prioritization/.github/actions/tcp-action@main\n  with:\n    reports-dir: test-results/\n    history-dir: .tcp\n- run: cat "${{ steps.tcp.outputs.ranked-tests }}"',
+    notes:'history-dir has to be cached between workflow runs, or every run starts from an empty history. If reports-dir does not exist, the step ranks from history alone. tcp is not on PyPI, so the action installs it from the copy of this repository that GitHub downloads for the action, whatever repository the workflow runs in. Not part of the thesis evaluation.',
   },
 };
 

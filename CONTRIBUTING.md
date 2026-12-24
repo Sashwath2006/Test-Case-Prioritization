@@ -21,8 +21,8 @@ CI integrations, documentation improvements, and performance work.
 ## Getting started
 
 ```bash
-git clone https://github.com/your-org/tcp.git
-cd tcp
+git clone https://github.com/Sashwath2006/Test-Case-Prioritization.git
+cd Test-Case-Prioritization
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 make test          # run the full test suite (should be green)

@@ -9,10 +9,10 @@
 ## Quick install
 
 ```bash
-pip install tcp-prioritize    # PyPI (after release)
+pip install git+https://github.com/Sashwath2006/Test-Case-Prioritization.git    # not on PyPI yet
 # or from source:
-git clone https://github.com/your-org/tcp.git
-cd tcp && pip install -e .
+git clone https://github.com/Sashwath2006/Test-Case-Prioritization.git
+cd Test-Case-Prioritization && pip install -e .
 ```
 
 ---
@@ -91,7 +91,7 @@ jobs:
 
       # Rank tests (also ingests last run's results)
       - name: Rank tests
-        uses: ./.github/actions/tcp-action
+        uses: Sashwath2006/Test-Case-Prioritization/.github/actions/tcp-action@main
         with:
           reports-dir: test-results/
           history-dir: .tcp/
