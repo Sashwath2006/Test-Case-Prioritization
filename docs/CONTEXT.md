@@ -2,7 +2,7 @@
 
 Background for anyone picking this project up, Sashwath or an AI agent. Read it with [`AGENTS.md`](../AGENTS.md) (rules for working on the code), [`PLAN.md`](PLAN.md) (scope and schedule) and [`ARCHITECTURE.md`](ARCHITECTURE.md) (code layout and design decisions). [`PRODUCT.md`](PRODUCT.md) covers what happens after the thesis.
 
-Last updated: Sun 20 Dec 2026.
+Last updated: Thu 24 Dec 2026.
 
 ## The project in plain words
 
@@ -65,7 +65,7 @@ These come from a first pass over the files on 8 Dec; `results/phase1_join_repor
   - `notes/`: private working notes (schedule, open personal questions). Git-ignored, never pushed.
   - `scripts/fetch_rtptorrent.sh`: resumable download with MD5 and zip checks.
 
-## Status on 20 Dec 2026
+## Status on 24 Dec 2026
 
 Phases 1–4 are complete (Gates 1–4 passed):
 
@@ -91,7 +91,8 @@ Phases 1–4 are complete (Gates 1–4 passed):
   - `scripts/report_tables.py` → `results/e2_holm_and_naming.csv` backs the report-only numbers (`tests/test_report_tables.py`).
   - Chapters 1–3 drafted (`report/01_introduction.md`, `02_literature_review.md`, `03_problem_formulation.md`) with 33 IEEE references in `report/references.md`, each checked against Crossref (DataCite for the Zenodo dataset).
 - **Post-freeze product commits (17 Dec):** ten commits from a separate session added OSS adapters (`ingest/junit_xml.py`, `pytest_json.py`, `generic_csv.py`), `integrations/oss_state.py` (`.tcp/` Parquet history), CLI subcommands (`init`, `observe`, `oss-rank`), a pytest plugin with a `pytest11` entry point, `.github/actions/tcp-action/`, `docs/dashboard.html`, `docs/showcase.html`, `CONTRIBUTING.md`, `docs/getting-started.md` and a rewritten README. `tcp.core`, `experiments/`, `configs/` and the RTPTorrent/Git adapters are unchanged since `dee67d6`, and `tcp rank --project HikariCP --build 72150503 --top 5` still prints the §5.6 output exactly.
-- **20 Dec:** Table 2.1 checked against the full texts of 14 of its 16 works; every changed cell rests on a quote matched in the paper (Bertolino et al. and Mehta et al. are behind ACM's bot wall and marked †). Two findings change the positioning: Peng et al. (2020) already evaluate every combination of IR, execution time and failure history, and their CCHIR rule is this fusion with all weights 1; Yaraghi et al. (2023) trained supervised rankers on 7 RTPTorrent projects, titan among them. Ch 2 now claims only that no reviewed study combines a learned failure model with language-neutral R and C under build-level replay that hides sibling jobs. README and showcase claims corrected to match the report: P as an uncalibrated risk score, expanding-window retraining, per-project weight tuning, the naming-rule result, the E7 mid-scenario money ($43.00, not $72.68) and CO₂e (0.77 kg, not 0.72), and the fail-fast assumption. The showcase's 18 module cards named functions that do not exist (and Pydantic, which the project does not use); they were rebuilt from the real code, and every symbol they name now exists in `src/`. Product bugs found on the way, for after submission: `action.yml` installs `tcp-prioritize`, which is not this package's name (`tcp`), so outside this repo the `pip install -e .` fallback installs the wrong project; the pytest plugin ranks method-level node ids while `tcp observe --format pytest-json` stores class-level ids by default; `oss_state.py` uses `min_failures=5`, not the thesis's 10. Viva deck built: `report/viva_slides.pptx` from `report/slides/build_deck.py` (16 slides incl. 3 backup; text fit checked by font metrics, not yet viewed in PowerPoint).
+- **20 Dec:** Table 2.1 checked against the full texts of 14 of its 16 works; every changed cell rests on a quote matched in the paper (Bertolino et al. and Mehta et al. are behind ACM's bot wall and marked †). Two findings change the positioning: Peng et al. (2020) already evaluate every combination of IR, execution time and failure history, and their CCHIR rule is this fusion with all weights 1; Yaraghi et al. (2023) trained supervised rankers on 7 RTPTorrent projects, titan among them. Ch 2 now claims only that no reviewed study combines a learned failure model with language-neutral R and C under build-level replay that hides sibling jobs. README and showcase claims corrected to match the report: P as an uncalibrated risk score, expanding-window retraining, per-project weight tuning, the naming-rule result, the E7 mid-scenario money ($43.00, not $72.68) and CO₂e (0.77 kg, not 0.72), and the fail-fast assumption. The showcase's 18 module cards named functions that do not exist (and Pydantic, which the project does not use); they were rebuilt from the real code, and every symbol they name now exists in `src/`. Viva deck built: `report/viva_slides.pptx` from `report/slides/build_deck.py` (16 slides incl. 3 backup; text fit checked by font metrics, not yet viewed in PowerPoint).
+- **24 Dec:** All 6 commits pushed to `origin/main`. Three product bugs from the 20 Dec showcase review fixed, each with a failing test first: the Action installed `tcp-prioritize` (not on PyPI) and fell back to `pip install -e .` in the caller's repository, so it now installs from its own checkout (`$GITHUB_ACTION_PATH/../../..`), checked by running both steps against a scratch user repository; the pytest plugin and `tcp observe` now both use `test_id_level` from `.tcp/config.yaml` (before, the plugin ranked method-level node ids and `tcp observe` ignored the setting); OSS mode now uses the evaluated `min_failures=10` (was 5). The `your-org/tcp` placeholders in README, CONTRIBUTING, getting-started and the showcase now point to `Sashwath2006/Test-Case-Prioritization`. None of this touches the thesis code or results.
 
 Not done:
 
@@ -99,7 +100,7 @@ Not done:
 
 8 Dec cleanup: ruff added (dev dependency and `[tool.ruff]` in `pyproject.toml`, line length 110) and the whole codebase formatted and lint-clean; stale week tags in placeholder docstrings replaced with the module's job and its phase; `build_tables` now keeps `parent_sha` as `None` under pandas 3 too; `TEST_CSV_COLUMNS` shared by the adapter and its test; empty `plugins/` and `demo/` removed (the pytest plugin will live in `integrations/runners/`); `.gitignore` extended; Apache-2.0 `LICENSE` added and declared in `pyproject.toml`.
 
-Tests: 181 tests, all passing on 20 Dec (`make lint test` green; 31 added on 17 Dec for the OSS adapters and `OSSState`). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
+Tests: 188 tests, all passing on 24 Dec (`make lint test` green; 31 added on 17 Dec for the OSS adapters and `OSSState`, 7 on 24 Dec for the product fixes). Earlier baseline check (8 Dec) noted that XGBoost P-only varies by up to ~0.9 APFD points between macOS (arm64) and Linux (x86); the Mac's runs are the committed CSVs. On macOS XGBoost needs `brew install libomp`. `make lint` is clean.
 
 Git: public repository github.com/Sashwath2006/Test-Case-Prioritization. A history audit on 8 Dec found no secrets and no large or generated files in any commit (whole history about 350 KiB). On 8 Dec the history was rewritten so every commit uses one author identity (the GitHub noreply address).
 

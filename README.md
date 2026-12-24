@@ -237,7 +237,7 @@ git clone <this-repo-url> tcp
 cd tcp
 python3.11 -m venv .venv && source .venv/bin/activate
 make setup      # pip install -e ".[dev]"
-make test       # 181 unit tests, should be green
+make test       # 188 unit tests, should be green
 ```
 
 ### Dataset
@@ -257,7 +257,7 @@ make survey                               # compare all projects → results/pha
 | Command | What it does |
 |---|---|
 | `make setup` | Install package + dev dependencies |
-| `make test` | Run 181 unit tests |
+| `make test` | Run 188 unit tests |
 | `make lint` / `make format` | Check / fix style (ruff) |
 | `make clean` | Remove caches (never touches `data/` or `results/`) |
 | `make survey` | Check RTPTorrent projects against data criteria |
@@ -389,7 +389,7 @@ scripts/           survey.py · fetch_rtptorrent.sh · build_data.py
 experiments/       one script per experiment (e1_baselines.py … e7_cost.py)
 results/           CSVs + markdown summaries written by experiments
 report/            figures built from results/
-tests/             181 unit tests
+tests/             188 unit tests
 .github/actions/tcp-action/  GitHub Action (action.yml)
 CONTRIBUTING.md    contributor guide
 ```
@@ -434,7 +434,7 @@ make lint && make test
 - [x] OSS mode: `tcp init` / `tcp observe` / `tcp rank --reports`
 - [x] pytest plugin (`--tcp`, `--tcp-history`, `--tcp-observe`)
 - [x] GitHub Action (`.github/actions/tcp-action/`)
-- [x] 181 unit tests (all green)
+- [x] 188 unit tests (all green)
 - [ ] Report figures and thesis write-up
 - [ ] PyPI release
 

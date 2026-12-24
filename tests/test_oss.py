@@ -313,3 +313,32 @@ def test_e2e_oss_workflow(tmp_path: Path) -> None:
     ranked = loaded.rank(["test_stable_a", "test_stable_b", "test_flaky", "test_stable_c"])
 
     assert ranked[0] == "test_flaky", f"Expected test_flaky first, got {ranked}"
+
+
+# ===========================================================================
+# OSS mode uses the evaluated failure-model settings
+# ===========================================================================
+
+
+def test_oss_failure_model_uses_thesis_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import yaml
+
+    import tcp.integrations.oss_state as oss_state
+    from tcp.core.models.failure_model import FailureModel
+
+    e2 = Path(__file__).resolve().parents[1] / "configs" / "experiments" / "e2.yaml"
+    thesis = yaml.safe_load(e2.read_text())["failure_model"]
+    built: list[FailureModel] = []
+
+    class RecordingFailureModel(FailureModel):
+        def __init__(self, *args, **kwargs) -> None:
+            super().__init__(*args, **kwargs)
+            built.append(self)
+
+    monkeypatch.setattr(oss_state, "FailureModel", RecordingFailureModel)
+    state = OSSState.init(tmp_path / "hist")
+    state.observe(_make_records())
+    state.rank([r["test_id"] for r in _make_records()])
+
+    assert len(built) == 1
+    assert {"retrain_every": built[0].retrain_every, "min_failures": built[0].min_failures} == thesis

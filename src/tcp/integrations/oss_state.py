@@ -413,7 +413,8 @@ class OSSState:
         ranker = FusionRanker(
             name="p_r_c",
             weights=self.config.weights,
-            failure_model=FailureModel(retrain_every=50, min_failures=5),
+            # The evaluated setting (configs/experiments/e2.yaml, e4.yaml, e7.yaml).
+            failure_model=FailureModel(retrain_every=50, min_failures=10),
             change_signal=TestChange(),
             cost_signal=TestCost(),
         )
