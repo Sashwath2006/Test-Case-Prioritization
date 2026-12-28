@@ -1,0 +1,68 @@
+# Publishes tcprio to PyPI using OIDC trusted publishing.
+# Triggered by pushing a version tag: git tag v0.0.1 && git push origin v0.0.1
+# No secrets needed — PyPI trusted publishing handles auth via GitHub OIDC.
+#
+# SETUP (one-time, done on pypi.org before first publish):
+#   1. Create a PyPI account at https://pypi.org/account/register/
+#   2. Go to https://pypi.org/manage/account/publishing/
+#   3. Add a new pending publisher:
+#        PyPI project name:  tcprio
+#        GitHub owner:       Sashwath2006
+#        GitHub repo:        Test-Case-Prioritization
+#        Workflow filename:  publish.yml
+#        Environment name:   pypi
+#   4. Create the "pypi" environment in this repo:
+#      GitHub → Settings → Environments → New environment → name it "pypi"
+#      Add a protection rule: required reviewers = yourself (optional but safe)
+
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]*"
+
+permissions:
+  contents: read
+  id-token: write   # required for OIDC trusted publishing
+
+jobs:
+  build:
+    name: Build distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build
+        run: pip install build
+
+      - name: Build wheel and sdist
+        run: python -m build
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi   # links to the trusted publisher config on pypi.org
+
+    steps:
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        # No token or password needed — OIDC trusted publishing handles auth

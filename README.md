@@ -21,6 +21,27 @@ Evaluated on **4.1 GB of real CI history** from [RTPTorrent](https://doi.org/10.
 
 ---
 
+## ⚠️ Limitations — Read Before Adopting
+
+The numbers above are real. The caveats below are also real. Know both before wiring this into your CI.
+
+**1. It doesn't clearly beat `recently_failed` after correction.**
+After Holm-Bonferroni correction for multiple comparisons, `p_only` does not beat the `recently_failed` heuristic significantly on any of the three projects (all p ≥ 0.05). `recently_failed` = run whatever failed last time first. GitHub Actions, CircleCI, and Buildkite already do this natively. The full `p_r_c` model wins on APFDc and R@25% but not APFD, and only on 2 of 3 projects. On titan, `recently_failed` beats every model arm on APFD.
+
+**2. Cold start: zero benefit for 5–20 runs.**
+TCP needs observed CI history to do anything. For the first 5 runs it falls back to co-change + path similarity. For the first 50 runs it has no trained XGBoost model. A new project joining CI will see no APFD improvement for weeks or months.
+
+**3. Dataset is 2007–2016 Java CI only.**
+Every number in this README comes from [RTPTorrent](https://doi.org/10.5281/zenodo.3712290) — Java projects from Travis CI, 2007–2016. Modern CI suites (GitHub Actions, parallelized jobs, containers, Python/JS) look different. Cross-language generalization is unvalidated — the thesis shows language-neutral *signals*, not language-neutral *performance*.
+
+**4. No serialized model — slow on large histories.**
+Right now `tcp rank` replays all historical builds to reconstruct state. On a project with 500+ CI runs this becomes noticeable. This is a known issue and the top priority for v0.1.
+
+**5. 99.3% of net time saved comes from `p_only` alone.**
+R and C add a combined 0.7% of the total CI time saved. The expensive BM25 + co-change signal (R) produces most of the latency overhead (21.8 ms vs 0.33 ms for `p_only`). If you are cost-constrained, `p_only` is nearly as good and 66× faster.
+
+---
+
 ## Table of Contents
 
 - [How it works](#how-it-works)
@@ -33,6 +54,7 @@ Evaluated on **4.1 GB of real CI history** from [RTPTorrent](https://doi.org/10.
   - [6. GitHub Action (drop-in CI)](#6-github-action-drop-in-ci)
 - [Research Setup — RTPTorrent](#research-setup--rptorrent)
 - [Results](#results)
+- [Limitations](#️-limitations--read-before-adopting)
 - [Repository layout](#repository-layout)
 - [Contributing](#contributing)
 - [Roadmap](#roadmap)
@@ -82,7 +104,7 @@ TCP is designed for **any CI system** and **any language**: it needs only test r
 ### 1. Install
 
 ```bash
-pip install git+https://github.com/Sashwath2006/Test-Case-Prioritization.git
+pip install tcprio
 # macOS only — XGBoost needs OpenMP:
 brew install libomp
 ```

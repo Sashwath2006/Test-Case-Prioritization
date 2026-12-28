@@ -71,9 +71,7 @@ runs:
     - name: Install tcp
       shell: bash
       run: |
-        # tcp is not published on PyPI. GitHub checks out this whole repository for the
-        # action, so install the package from its root, three levels above the action.
-        pip install --quiet "$GITHUB_ACTION_PATH/../../.."
+        pip install --quiet tcprio
 
     - name: Rank tests
       id: rank
